@@ -314,3 +314,48 @@ test('row-group navigation crosses preview pages without rereading the footer', 
     assert.deepEqual(h.errors, []);
   } finally { await h.close(); }
 });
+
+test('review regressions: column order, FLOAT16, special floats, full hex and invalid page input', { timeout: 60000 }, async () => {
+  const h = await openPage({ locale: 'ja-JP' });
+  try {
+    const { page, context } = h;
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(localUrl).origin });
+    const fixture = name => path.join(root, 'e2e/generated-fixtures', name + '.parquet');
+    await page.locator('#file').setInputFiles([fixture('review-reordered'), fixture('review-base')]);
+    await page.waitForFunction(() => document.querySelector('#tabs .active')?.textContent.includes('review-base')
+      && !document.querySelector('#download-csv').disabled);
+    assert.equal(await page.locator('th[data-column="half"] .type-badge').innerText(), 'float16');
+    assert.match(await page.locator('#schema-body').innerText(), /half\s+float16/);
+    const special = '[1,NaN,Infinity,-Infinity,null]';
+    assert.ok((await page.locator('#data-body tr').first().innerText()).includes(special));
+    const csv = await downloadCsv(page);
+    assert.ok(csv.value.includes('"' + special + '"'));
+    assert.ok(csv.value.startsWith('\uFEFF"10","2"'));
+    await page.locator('#compare-button').click();
+    const diff = await page.locator('#inspect-content').innerText();
+    assert.match(diff, /列順が異なります/);
+    assert.match(diff, /10 · 1 → 2/);
+    assert.match(diff, /2 · 2 → 1/);
+    assert.doesNotMatch(diff, /一致しています/);
+    await page.locator('#inspect-close').click();
+    await page.locator('[data-row-source="0"]').click();
+    const detail = page.locator('.field-detail').filter({ has: page.getByText('samples', { exact: true }) });
+    assert.equal((await detail.locator('pre').innerText()).replace(/\s/g,''), special);
+    await page.getByRole('button', { name: '16進数をすべてコピー' }).click();
+    const fullHex = Buffer.from(Array.from({length:40}, (_, i) => i)).toString('hex');
+    await page.waitForFunction(async hex => await navigator.clipboard.readText() === hex, fullHex);
+    await page.locator('#inspect-close').click();
+    await page.locator('#next').click();
+    await page.locator('[data-row-source="100"]').waitFor();
+    const jump = page.locator('#row-jump');
+    for (const invalid of ['1.5', '', '0', '-1', '4', '1e2']) {
+      await jump.fill(invalid);
+      await jump.press('Enter');
+      assert.equal(await jump.inputValue(), '2');
+      assert.equal(await page.locator('[data-row-source]').first().getAttribute('data-row-source'), '100');
+    }
+    assert.match((await downloadCsv(page)).filename, /page-2\.csv$/);
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } finally { await h.close(); }
+});

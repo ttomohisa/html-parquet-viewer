@@ -1664,6 +1664,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         const JA = {
             "Data": "データ", "Compare schemas": "スキーマを比較", "Added": "追加", "Removed": "削除", "Changed": "変更",
             "Base file": "基準ファイル", "Compare with": "比較先", "Schemas match.": "スキーマは一致しています。",
+            "Column order differs": "列順が異なります", "Copy full hex": "16進数をすべてコピー",
             "Visible columns": "表示する列", "Columns": "列数", "Row details": "行の詳細", "Copy value": "値をコピー",
             "Select the text to copy": "テキストを選択してコピー", "Not recorded": "未記録", "Group": "グループ", "No row groups.": "行グループはありません。",
             "Lower bound": "下限", "Upper bound": "上限", "Nulls": "NULL件数", "Inspect row groups": "行グループの詳細",
@@ -1883,7 +1884,46 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             updateInspectControls();
             je(N.statusText || `Ready — supports ${Qr}.`, N.statusClass);
         }
-		function go(e) { if (e instanceof ExactValue) return e.text; if (typeof e == "bigint") return e.toString(); if (e instanceof Uint8Array) return `Uint8Array(${e.byteLength}) ${Array.from(e.slice(0, 24)).map(t => t.toString(16).padStart(2, "0")).join("")}${e.byteLength > 24 ? "…" : ""}`; if (e instanceof Date) return e.toISOString(); if (e == null) return ""; if (typeof e == "object") try { return JSON.stringify(e, (t, n) => typeof n == "bigint" ? n.toString() : n) } catch { return String(e) } return String(e) }
+        function hexBytes(bytes) {
+            if (typeof bytes.toHex === "function") return bytes.toHex();
+            const chunks = [];
+            for (let start = 0; start < bytes.length; start += 4096) {
+                const chunk = bytes.subarray(start, start + 4096);
+                chunks.push(Array.from(chunk, byte => byte.toString(16).padStart(2, "0")).join(""));
+            }
+            return chunks.join("");
+        }
+
+        // JSON-like inspection text. Bare non-finite tokens keep floats distinct
+        // from null and from ordinary strings such as "NaN".
+        function nestedText(value, pretty = false, depth = 0) {
+            if (value == null) return "null";
+            if (typeof value === "number") return String(value);
+            if (typeof value === "bigint") return JSON.stringify(String(value));
+            if (typeof value !== "object") return JSON.stringify(value);
+            if (typeof value.toJSON === "function") return nestedText(value.toJSON(), pretty, depth);
+            const array = Array.isArray(value);
+            const open = array ? "[" : "{", close = array ? "]" : "}";
+            const entries = array
+                ? value.map(item => nestedText(item, pretty, depth + 1))
+                : Object.entries(value).filter(([, item]) => item !== undefined).map(([key, item]) =>
+                    JSON.stringify(key) + (pretty ? ": " : ":") + nestedText(item, pretty, depth + 1));
+            if (!entries.length || !pretty) return open + entries.join(",") + close;
+            const indent = "  ".repeat(depth);
+            const line = "\n" + indent + "  ";
+            return open + line + entries.join("," + line) + "\n" + indent + close;
+        }
+        function go(value) {
+            if (value == null) return "";
+            if (value instanceof ExactValue) return value.text;
+            if (value instanceof Uint8Array) {
+                const prefix = hexBytes(value.subarray(0, 24));
+                return `Uint8Array(${value.byteLength}) ${prefix}${value.length > 24 ? "…" : ""}`;
+            }
+            if (value instanceof Date) return value.toISOString();
+            if (typeof value === "object") return nestedText(value);
+            return String(value);
+        }
 		function se(e) { return go(e).replace(/[&<>'"]/g, t => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[t]) }
 		function po(e) { if (!e) return "0 B"; let t = ["B", "KB", "MB", "GB", "TB"], n = Math.min(Math.floor(Math.log(e) / Math.log(1024)), t.length - 1); return `${(e / 1024 ** n).toFixed(n ? 2 : 0)} ${t[n]}` }
 		function je(e, t = "") { let n = D("status"); n.textContent = localizedStatus(e); n.className = t }
@@ -1899,11 +1939,11 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
 		function ho() { D("summary").hidden = !0; D("summary").innerHTML = ""; D("memory-note").hidden = !0; D("schema-section").hidden = !0; D("metadata-section").hidden = !0; D("preview-section").hidden = !0; D("schema-body").innerHTML = ""; D("metadata-body").innerHTML = ""; D("data-head").innerHTML = ""; D("data-body").innerHTML = ""; D("pager").hidden = !0 }
 		function schemaType(e) { let logical = e.logical_type || e.logicalType; if (logical?.type === "INTEGER" && logical.bitWidth) return `${logical.isSigned === false ? "UINT" : "INT"}${logical.bitWidth}`; return logical?.type || e.converted_type || e.type || "group" }
 		function wo(e) { let t = new Set; for (let n of e.row_groups || []) for (let r of n.columns || []) t.add(r.meta_data?.codec || "UNCOMPRESSED"); return [...t].join(", ") || "UNCOMPRESSED" }
-		function shortType(t) { let s = String(t || "value").toLowerCase().replaceAll("_", " "); if (s.includes("timestamp")) return "time"; if (s.includes("decimal")) return "decimal"; if (s.includes("uint64")) return "uint64"; if (s.includes("uint32")) return "uint32"; if (s.includes("int64")) return "int64"; if (s.includes("int32")) return "int32"; if (s.includes("double")) return "float64"; if (s.includes("float")) return "float32"; if (s.includes("boolean")) return "bool"; if (s.includes("utf8") || s.includes("string")) return "text"; if (s.includes("byte array")) return "binary"; if (s.includes("date")) return "date"; if (s.includes("list")) return "list"; if (s.includes("map")) return "map"; return s.replace("fixed len ", "").slice(0, 14) }
+		function shortType(t) { let s = String(t || "value").toLowerCase().replaceAll("_", " "); if (s.includes("timestamp")) return "time"; if (s.includes("decimal")) return "decimal"; if (s.includes("uint64")) return "uint64"; if (s.includes("uint32")) return "uint32"; if (s.includes("int64")) return "int64"; if (s.includes("int32")) return "int32"; if (s.includes("double")) return "float64"; if (s === "float16") return "float16"; if (s.includes("float")) return "float32"; if (s.includes("boolean")) return "bool"; if (s.includes("utf8") || s.includes("string")) return "text"; if (s.includes("byte array")) return "binary"; if (s.includes("date")) return "date"; if (s.includes("list")) return "list"; if (s.includes("map")) return "map"; return s.replace("fixed len ", "").slice(0, 14) }
         function fieldsOf(schema) {
             const fields = [];
             function visit(node, parents) {
-                for (const child of node?.children || []) {
+                for (const [index, child] of (node?.children || []).entries()) {
                     const element = child.element;
                     const path = [...parents, element.name];
                     const logical = element.logical_type;
@@ -1917,7 +1957,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
                     const mode = element.repetition_type || "OPTIONAL";
                     const physical = element.type_length ? element.type + "(" + element.type_length + ")" : element.type;
                     const storage = [physical, element.field_id != null ? "field_id=" + element.field_id : ""].filter(Boolean).join(" · ");
-                    fields.push({ storage, key: JSON.stringify(path), name: path.map(p => /[.\x60]/.test(p) ? JSON.stringify(p) : p).join("."), path, type, mode });
+                    fields.push({ storage, position: index + 1, parent: JSON.stringify(parents), key: JSON.stringify(path), name: path.map(p => /[.\x60]/.test(p) ? JSON.stringify(p) : p).join("."), path, type, mode });
                     visit(child, path);
                 }
             }
@@ -1954,15 +1994,33 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         function options(items, selected) {
             return items.map(([value, label]) => '<option value="' + se(value) + '"' + (value === selected ? ' selected' : '') + '>' + se(label) + '</option>').join("");
         }
+        // Rank only shared siblings so adding a new field does not look like a reorder.
+        function commonPositions(fields, other) {
+            const counts = new Map();
+            const positions = new Map();
+            for (const field of fields.values()) {
+                if (!other.has(field.key)) continue;
+                const position = (counts.get(field.parent) || 0) + 1;
+                counts.set(field.parent, position);
+                positions.set(field.key, position);
+            }
+            return positions;
+        }
         function showComparison(otherId) {
             const peers = [...tabs].filter(([,s]) => s !== N && s.metadata);
             if (!peers.length) return;
             const [id, peer] = peers.find(([key]) => key === otherId) || peers[0];
             const base = new Map(sessionFields(N).map(f => [f.key,f]));
             const target = new Map(sessionFields(peer).map(f => [f.key,f]));
+            const baseOrder = commonPositions(base, target);
+            const targetOrder = commonPositions(target, base);
+            const moved = [];
             const rows = [];
             for (const key of new Set([...base.keys(), ...target.keys()])) {
                 const a = base.get(key), b = target.get(key);
+                if (a && b && a.position !== b.position && baseOrder.get(key) !== targetOrder.get(key)) {
+                    moved.push('<li><strong>' + se(a.name) + '</strong> · ' + a.position + ' → ' + b.position + '</li>');
+                }
                 const describe = f => f ? [f.type, f.mode, f.storage].filter(Boolean).join(" · ") : "—";
                 if (a && b && describe(a) === describe(b)) continue;
                 rows.push('<li><strong>' + se((a || b).name) + '</strong> · ' + i18n(!a ? "Added" : !b ? "Removed" : "Changed") +
@@ -1970,7 +2028,9 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             }
             openInspector(i18n("Compare schemas"), '<p>' + i18n("Base file") + ' · ' + se(N.file.name) + '</p><label>' + i18n("Compare with") +
                 ' <select id="compare-peer">' + options(peers.map(([k,s]) => [k,s.file.name]), id) + '</select></label>' +
-                (rows.length ? '<ul class="changes">' + rows.join("") + '</ul>' : '<p>' + i18n("Schemas match.") + '</p>'));
+                (rows.length ? '<ul class="changes">' + rows.join("") + '</ul>' : '') +
+                (moved.length ? '<h3>' + i18n("Column order differs") + '</h3><ul class="changes">' + moved.join("") + '</ul>' : '') +
+                (!rows.length && !moved.length ? '<p>' + i18n("Schemas match.") + '</p>' : ''));
             D("compare-peer").onchange = e => showComparison(e.target.value);
         }
         function showColumns() {
@@ -2002,18 +2062,23 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
                 const value = row[name];
                 const text = value === "" ? '""' : value == null ? "null" : typeof value === "object" &&
                     !(value instanceof ExactValue || value instanceof Uint8Array || value instanceof Date)
-                    ? JSON.stringify(value, (_, v) => typeof v === "bigint" ? String(v) : v, 2) : go(value);
+                    ? nestedText(value, true) : go(value);
                 return [name, text];
             });
             openInspector(i18n("Row details") + " · " + (N.completedPage.rowStart + N.lastRows.indexOf(row)), entries.map(([name,value], i) =>
-                '<div class="field-detail"><strong>' + se(name) + '</strong><button data-copy="' + i + '">' + i18n("Copy value") + '</button><pre>' + se(value) + '</pre></div>').join(""));
+                '<div class="field-detail"><strong>' + se(name) + '</strong><button data-copy="' + i + '">' + i18n(row[name] instanceof Uint8Array ? "Copy full hex" : "Copy value") + '</button><pre>' + se(value) + '</pre></div>').join(""));
             D("inspect-content").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+                const [name, text] = entries[Number(b.dataset.copy)];
+                const value = row[name];
+                const clipboardText = value instanceof Uint8Array ? hexBytes(value) : value === "" ? "" : text;
                 try {
-                    const [name, text] = entries[Number(b.dataset.copy)];
-                    await copyText(row[name] === "" ? "" : text);
+                    await copyText(clipboardText);
                     b.textContent = i18n("Copied");
                 }
-                catch { b.textContent = i18n("Select the text to copy") }
+                catch {
+                    b.parentElement.querySelector("pre").textContent = clipboardText;
+                    b.textContent = i18n("Select the text to copy");
+                }
             });
         }
 
@@ -2117,7 +2182,13 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             try {
                 let rows = await Jt({ file, metadata: session.metadata, compressors: hn, rowStart: start, rowEnd: end, utf8: false });
                 if (!current()) return;
-                let columns = [...new Set(rows.flatMap(row => Object.keys(row)))];
+                const keys = new Set(rows.flatMap(row => Object.keys(row)));
+                // Integer-like names enumerate in numeric order on JS objects.
+                const columns = [];
+                for (const field of session.schema.children || []) {
+                    if (keys.delete(field.element.name)) columns.push(field.element.name);
+                }
+                for (const key of keys) columns.push(key);
                 // Data and its export identity become available together, only on success.
                 session.completedPage = { file, page, pageSize, rowStart: start, rowEnd: end, rows, columns };
                 session.lastRows = rows;
@@ -2286,7 +2357,24 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         D("find-prev").onclick = () => moveFindMatch(-1);
         D("find-next").onclick = () => moveFindMatch(1);
         D("find-clear").onclick = () => { changeFindQuery(""); if (findable()) D("find-query").focus() };
-        D("prev").onclick = async () => { N.page--; await yt() }; D("next").onclick = async () => { N.page++; await yt() }; D("page-size").onchange = async e => { N.pageSize = Number(e.target.value); N.page = 0; await yt() }; D("row-jump").onchange = async e => { let r = Math.max(1, Math.min(Math.ceil(N.rows / N.pageSize), Number(e.target.value) || 1)); N.page = r - 1; await yt() }; D("row-jump").onkeydown = e => { if (e.key === "Enter") e.target.onchange(e) }; D("download-csv").onclick = () => { try { downloadCsv() } catch (e) { console.error(e); je("Could not download CSV.", "error") } }; D("copy-csv").onclick = async () => {
+        D("prev").onclick = async () => { N.page--; await yt() }; D("next").onclick = async () => { N.page++; await yt() }; D("page-size").onchange = async e => { N.pageSize = Number(e.target.value); N.page = 0; await yt() };
+        D("row-jump").onchange = async event => {
+            const input = event.target;
+            const page = Number(input.value);
+            if (!/^\d+$/.test(input.value) || !Number.isSafeInteger(page) || page < 1 || page > Math.max(1, Math.ceil(N.rows / N.pageSize))) {
+                input.value = String(N.page + 1);
+                return;
+            }
+            N.page = page - 1;
+            await yt();
+        };
+        D("row-jump").onkeydown = event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                event.target.onchange(event);
+            }
+        };
+        D("download-csv").onclick = () => { try { downloadCsv() } catch (e) { console.error(e); je("Could not download CSV.", "error") } }; D("copy-csv").onclick = async () => {
             if (!exportable()) return;
             let session = N, page = N.completedPage, id = activeTab, request = ++copyRequest;
             const current = () => request === copyRequest && activeSession(id, session) && N.completedPage === page;

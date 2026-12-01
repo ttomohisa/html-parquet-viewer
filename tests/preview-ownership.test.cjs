@@ -231,7 +231,7 @@ test('page-size, jump and previous navigation request the selected range and exp
   const h = setup(); h.seed('a', 'orchard', 5); await loaded(h, 'a', [{ name: 'pear' }]);
   const resize = h.D('page-size').onchange({ target: { value: '2' } });
   assert.equal(h.reads.at(-1).options.rowEnd, 2); h.reads.at(-1).resolve([{ name: 'pear' }, { name: 'apple' }]); await resize;
-  const jump = h.D('row-jump').onchange({ target: { value: '999' } });
+  const jump = h.D('row-jump').onchange({ target: { value: '3' } });
   assert.equal(h.reads.at(-1).options.rowStart, 4); assert.equal(h.reads.at(-1).options.rowEnd, 5);
   h.reads.at(-1).resolve([{ name: 'plum' }]); await jump;
   h.ctx.downloadCsv(); assert.equal(h.downloads.at(-1), 'orchard-page-3.csv');

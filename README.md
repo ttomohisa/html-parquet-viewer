@@ -31,7 +31,7 @@ Parquet files often need a quick inspection on locked-down workstations, air-gap
 - Read Parquet v1 and v2 files
 - Support uncompressed, Snappy, Gzip, Brotli, LZ4, LZ4_RAW, and Zstandard data
 - Inspect file metadata (`created_by` and custom key/value metadata), schema, row count, row groups, and codecs
-- Compare the active schema against another open file and inspect added, removed and changed fields.
+- Compare the active schema against another open file and inspect added, removed and changed fields. Reordered siblings are listed separately with their original and new positions.
 - Inspect row-group lower/upper bounds and null counts for a selected column. Click a group number to focus its first row. Missing statistics are marked separately from zero.
 - Select visible columns per file. Page find and CSV follow the selected columns. Click a row or focus its source row number and press Enter to read all fields and copy values.
 - Switch among data, schema and file information on phones.
@@ -60,9 +60,10 @@ There is no upload. Your selected files remain local to your browser session.
 
 The viewer is intentionally a **preview and inspection** tool, not a full query engine.
 
-- Paging reads the current range of rows from the local file.
+- Paging reads the current range of rows from the local file. A page number must be a whole number in range. Invalid input restores the current page.
+- List and struct previews preserve `NaN`, `Infinity`, `-Infinity` and `null` as distinct tokens, including in row details and CSV cells. These inspection strings can contain non-JSON numbers.
 - Sorting and finding are explicitly limited to the current preview page. Finding never filters rows or reads another page.
-- Find is case-insensitive and searches displayed cell text, including the `null` marker. Empty cells remain empty. Unannotated binary columns are preserved as bytes and shown as a byte-length/hex summary (up to the first 24 bytes); finding and CSV export use that summary, not the full hidden byte sequence.
+- Find is case-insensitive and searches displayed cell text, including the `null` marker. Empty cells remain empty. Unannotated binary columns are preserved as bytes and shown as a byte-length/hex summary (up to the first 24 bytes); finding and CSV export use that summary, not the full hidden byte sequence. To copy every byte as hexadecimal, open the row and choose **Copy full hex**.
 - Each tab keeps its find query in memory. Page and sort changes reset the current match; loading or failed reads clear old results.
 - Files whose metadata cannot be read retain their own error tab, which can be closed.
 - Each tab retains its own completed preview and sort order. Switching back does not re-read a completed page.
