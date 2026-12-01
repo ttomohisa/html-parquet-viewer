@@ -50,7 +50,8 @@ function setup() {
   }
   const close = id => D('tabs').onclick({ target: { closest: selector => selector === '[data-close]' ? { dataset: { close: id } } : null } });
   const switchTab = id => D('tabs').onclick({ target: { closest: selector => selector === '[data-tab]' ? { dataset: { tab: id } } : null } });
-  const snapshot = () => JSON.stringify([...elements].filter(([id]) => id !== 'tabs').map(([id, e]) => [id, e.innerHTML, e.textContent, e.className, e.hidden, e.disabled, e.value]));
+  // File-list controls reflect all open sessions. The snapshot covers the active preview.
+  const snapshot = () => JSON.stringify([...elements].filter(([id]) => id !== 'tabs' && id !== 'compare-button').map(([id, e]) => [id, e.innerHTML, e.textContent, e.className, e.hidden, e.disabled, e.value]));
   return { ctx, run, D, reads, metadataReads, downloads, blobs, copied, timers, seed, close, switchTab, snapshot };
 }
 async function loaded(h, id, rows) {
@@ -133,7 +134,11 @@ test('late metadata remains attached to its own tab and row range', async () => 
   const b = h.ctx.openOne(fakeFile('meadow')); await tick(); const metaB = h.metadataReads.at(-1);
   metaB.resolve(metadata('meadow', 3)); await tick(); h.reads.at(-1).resolve([{ name: 'clover' }]); await b;
   const before = h.snapshot();
-  metaA.resolve(metadata('orchard', 2)); await tick();
+  assert.equal(h.D('compare-button').hidden, true);
+  const orchardMetadata = metadata('orchard', 2);
+  metaA.resolve(orchardMetadata); await tick();
+  assert.equal(h.D('compare-button').hidden, false);
+  assert.equal(h.reads.at(-1).options.metadata, orchardMetadata);
   assert.equal(h.ctx.N.metadata.created_by, 'meadow maker'); assert.equal(h.ctx.N.rows, 3);
   assert.equal(h.reads.at(-1).options.file.name, 'orchard.parquet');
   assert.equal(h.reads.at(-1).options.rowEnd, 2);

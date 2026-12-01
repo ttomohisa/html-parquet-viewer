@@ -532,7 +532,39 @@
         #data-body tr.find-current td { background: #fde68a; border-top: 2px solid #a16207; border-bottom: 2px solid #a16207; }
         #data-body tr.find-current td.rownum { box-shadow: inset 4px 0 #a16207; }
         /* /Page find styles */
-	</style>
+
+        #mobile-nav { display: none }
+        #inspect-dialog { width: min(640px, 94vw); max-height: 85dvh; border: 1px solid var(--line); border-radius: 12px; color: var(--text); padding: 0 }
+        #inspect-dialog::backdrop { background: rgb(23 32 51 / 45%) }
+        #inspect-dialog header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: white; border-bottom: 1px solid var(--line) }
+        #inspect-title { margin: 0 }
+        #inspect-content { padding: 16px; overflow-wrap: anywhere }
+        #inspect-content select { max-width: 100%; margin-bottom: 10px }
+        .column-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 6px }
+        .column-list label, .field-detail { padding: 8px; border-bottom: 1px solid var(--line) }
+        .field-detail button { float: right }
+        .field-detail pre { clear: both; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 6px }
+        .changes { padding-inline-start: 22px }
+        .changes li { margin-block: 10px }
+        .group-nav { display: flex; justify-content: space-between; margin-top: 10px }
+        .rownum button { color: var(--accent); background: transparent; border: 0; font: inherit; cursor: pointer }
+        #groups-button, #compare-button { margin: 6px 0 }
+        .section-title, .section-actions { flex-wrap: wrap }
+        @media(max-width:600px) {
+            #mobile-nav:not([hidden]) { display: flex; gap: 4px; margin: 12px 0 }
+            #mobile-nav button { flex: 1; min-height: 42px }
+            #mobile-nav [aria-pressed="true"] { background: #16624f; color: white }
+            #mobile-nav:not([data-view="data"]) ~ #preview-section,
+            #mobile-nav:not([data-view="schema"]) ~ #schema-section,
+            #mobile-nav:not([data-view="metadata"]) ~ #metadata-section { display: none }
+            main:has(#summary:not([hidden])) #drop { padding: 4px; border: 0; text-align: left }
+            main:has(#summary:not([hidden])) :is(#drop .hint,header p,#memory-note,#find-help) { display: none }
+            #summary { margin: 8px 0; grid-template-columns: repeat(3,minmax(0,1fr)) }
+            .fact { padding: 5px }
+            section { margin-top: 10px }
+            #preview-section .section-title { gap: 5px }
+        }
+    </style>
 </head>
 
 <body>
@@ -561,7 +593,17 @@
 		<div id="summary" hidden></div>
 		<p id="memory-note" hidden data-i18n="Preview reads only the current page from the file. The full file is not expanded into memory.">Preview reads only the current page from the file. The full file is not expanded into
 			memory.</p>
-		<section class="collapsible" id="schema-section" hidden>
+		<nav id="mobile-nav" hidden data-view="data">
+            <button type="button" data-view-button data-view="data" data-i18n="Data">Data</button>
+            <button type="button" data-view-button data-view="schema" data-i18n="Schema">Schema</button>
+            <button type="button" data-view-button data-view="metadata" data-i18n="File metadata">File metadata</button>
+        </nav>
+        <button type="button" id="compare-button" hidden data-i18n="Compare schemas">Compare schemas</button>
+        <dialog id="inspect-dialog" aria-labelledby="inspect-title">
+            <header><h2 id="inspect-title"></h2><button type="button" id="inspect-close" data-i18n="Close" autofocus>Close</button></header>
+            <div id="inspect-content"></div>
+        </dialog>
+        <section class="collapsible" id="schema-section" hidden>
 			<div class="section-title"><button class="section-heading" aria-expanded="true"
 					aria-controls="schema-content">
 					<h2 data-i18n="Schema">Schema</h2><span class="section-chevron" aria-hidden="true">⌄</span>
@@ -587,6 +629,7 @@
 					<h2 data-i18n="File metadata">File metadata</h2><span class="section-chevron" aria-hidden="true">⌄</span>
 				</button></div>
 			<div id="metadata-content" class="section-content">
+                <button type="button" id="groups-button" data-i18n="Inspect row groups">Inspect row groups</button>
 				<div class="scroll">
 					<table>
 						<thead>
@@ -605,7 +648,7 @@
 					aria-controls="preview-content">
 					<h2 data-i18n="Data preview">Data preview</h2><span class="section-chevron" aria-hidden="true">⌄</span>
 				</button>
-				<div class="section-actions"><button id="download-csv" title="Download the current preview page as CSV" data-i18n="Download CSV" data-i18n-title="Download the current preview page as CSV">Download CSV</button><button id="copy-csv" title="Copy the current preview page as CSV" data-i18n="Copy CSV" data-i18n-title="Copy the current preview page as CSV">Copy
+				<div class="section-actions"><button type="button" id="columns-button" data-i18n="Visible columns">Visible columns</button><button id="download-csv" title="Download the current preview page as CSV" data-i18n="Download CSV" data-i18n-title="Download the current preview page as CSV">Download CSV</button><button id="copy-csv" title="Copy the current preview page as CSV" data-i18n="Copy CSV" data-i18n-title="Copy the current preview page as CSV">Copy
 						CSV</button></div>
 			</div>
 			<p id="sort-note" hidden data-i18n="Sorts this page only">Sorts this page only</p>
@@ -1619,6 +1662,11 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
 
         // The UI language is independent from raw Parquet values, CSV, and decoder behavior.
         const JA = {
+            "Data": "データ", "Compare schemas": "スキーマを比較", "Added": "追加", "Removed": "削除", "Changed": "変更",
+            "Base file": "基準ファイル", "Compare with": "比較先", "Schemas match.": "スキーマは一致しています。",
+            "Visible columns": "表示する列", "Columns": "列数", "Row details": "行の詳細", "Copy value": "値をコピー",
+            "Select the text to copy": "テキストを選択してコピー", "Not recorded": "未記録", "Group": "グループ", "No row groups.": "行グループはありません。",
+            "Lower bound": "下限", "Upper bound": "上限", "Nulls": "NULL件数", "Inspect row groups": "行グループの詳細",
             "Language": "言語",
             "A self-contained, offline Parquet file viewer. Your files never leave this browser.": "Parquetファイルをブラウザで確認できます。ファイルは外部へ送信されません。",
             "Choose Parquet files": "Parquetファイルを選択",
@@ -1724,6 +1772,79 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         }
         hn.LZ4_RAW = decompressLz4Raw;
 
+        // Keep the logical value and its text together through sorting, nested JSON and CSV.
+        class ExactValue {
+            constructor(integer, text) {
+                this.integer = integer;
+                this.text = text;
+            }
+            toString() { return this.text }
+            toJSON() { return this.text }
+        }
+
+        function signedBytes(bytes) {
+            let integer = 0n;
+            for (const byte of bytes) integer = (integer << 8n) | BigInt(byte);
+            return BigInt.asIntN(bytes.length * 8, integer);
+        }
+
+        function decimalValue(raw, scale) {
+            const integer = raw instanceof Uint8Array ? signedBytes(raw) : BigInt(raw);
+            const digits = (integer < 0n ? -integer : integer).toString().padStart(scale + 1, "0");
+            const text = scale ? digits.slice(0, -scale) + "." + digits.slice(-scale) : digits;
+            return new ExactValue(integer, (integer < 0n ? "-" : "") + text);
+        }
+
+        function timestampValue(raw, unit, utc) {
+            const integer = BigInt(raw);
+            const digits = { MILLIS: 3, MICROS: 6, NANOS: 9 }[unit];
+            const perSecond = 10n ** BigInt(digits);
+            const fraction = ((integer % perSecond) + perSecond) % perSecond;
+            const instant = new Date(Number((integer - fraction) / perSecond * 1000n));
+            if (!Number.isFinite(instant.getTime())) return new ExactValue(integer, integer + " " + unit);
+            const text = instant.toISOString().replace(/\.\d{3}Z$/, "." + fraction.toString().padStart(digits, "0"));
+            return new ExactValue(integer, text + (utc ? "Z" : ""));
+        }
+
+        function exactConversion(element) {
+            const logical = element.logical_type;
+            const legacy = element.converted_type || "";
+            if (logical?.type === "DECIMAL" || legacy === "DECIMAL") {
+                return value => decimalValue(value, logical?.scale ?? element.scale ?? 0);
+            }
+            if (logical?.type === "TIMESTAMP" || legacy.startsWith("TIMESTAMP_")) {
+                return value => timestampValue(value, logical?.unit || legacy.slice(10), logical?.isAdjustedToUTC !== false);
+            }
+            if (element.type === "INT96") return value => timestampValue(Tr(value), "NANOS", true);
+        }
+
+        // Integrate at the two physical-to-logical conversion points in the pinned decoder.
+        if (typeof Lt === "function") {
+            const decodeColumn = Lt;
+            Lt = (values, options) => {
+                const convert = exactConversion(options.element);
+                return convert ? Array.from(values, value => value == null ? value : convert(value)) : decodeColumn(values, options);
+            };
+            const decodeBound = ot;
+            ot = (bytes, element, parsers) => {
+                if (bytes === undefined) return undefined;
+                const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                const convert = exactConversion(element);
+                if (convert) {
+                    if (element.type === "INT32") return convert(view.getInt32(0, true));
+                    if (element.type === "INT64") return convert(view.getBigInt64(0, true));
+                    if (element.type === "INT96") return convert(signedBytes(bytes.slice().reverse()));
+                    return convert(bytes);
+                }
+                if (element.logical_type?.isSigned === false || element.converted_type?.startsWith("UINT_")) {
+                    return element.type === "INT64" ? view.getBigUint64(0, true) : view.getUint32(0, true);
+                }
+                if (element.type === "BYTE_ARRAY" && !["STRING","ENUM","JSON"].includes(element.logical_type?.type)
+                    && !["UTF8","ENUM","JSON"].includes(element.converted_type)) return bytes;
+                return decodeBound(bytes, element, parsers);
+            };
+        }
+
         function emptySession(file = null, pageSize = 100) {
             return { file, metadata: null, schema: null, page: 0, pageSize, rows: 0, lastRows: [], lastColumns: [], sortColumn: null, sortDirection: 1, request: 0, loading: false, completedPage: null, findQuery: "", findRows: [], findIndex: 0, statusText: "", statusClass: "ok" };
         }
@@ -1759,9 +1880,10 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             }
             renderFindControls();
             busy(N.loading);
+            updateInspectControls();
             je(N.statusText || `Ready — supports ${Qr}.`, N.statusClass);
         }
-		function go(e) { if (typeof e == "bigint") return e.toString(); if (e instanceof Uint8Array) return `Uint8Array(${e.byteLength}) ${Array.from(e.slice(0, 24)).map(t => t.toString(16).padStart(2, "0")).join("")}${e.byteLength > 24 ? "…" : ""}`; if (e instanceof Date) return e.toISOString(); if (e == null) return ""; if (typeof e == "object") try { return JSON.stringify(e, (t, n) => typeof n == "bigint" ? n.toString() : n) } catch { return String(e) } return String(e) }
+		function go(e) { if (e instanceof ExactValue) return e.text; if (typeof e == "bigint") return e.toString(); if (e instanceof Uint8Array) return `Uint8Array(${e.byteLength}) ${Array.from(e.slice(0, 24)).map(t => t.toString(16).padStart(2, "0")).join("")}${e.byteLength > 24 ? "…" : ""}`; if (e instanceof Date) return e.toISOString(); if (e == null) return ""; if (typeof e == "object") try { return JSON.stringify(e, (t, n) => typeof n == "bigint" ? n.toString() : n) } catch { return String(e) } return String(e) }
 		function se(e) { return go(e).replace(/[&<>'"]/g, t => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[t]) }
 		function po(e) { if (!e) return "0 B"; let t = ["B", "KB", "MB", "GB", "TB"], n = Math.min(Math.floor(Math.log(e) / Math.log(1024)), t.length - 1); return `${(e / 1024 ** n).toFixed(n ? 2 : 0)} ${t[n]}` }
 		function je(e, t = "") { let n = D("status"); n.textContent = localizedStatus(e); n.className = t }
@@ -1776,12 +1898,200 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         }
 		function ho() { D("summary").hidden = !0; D("summary").innerHTML = ""; D("memory-note").hidden = !0; D("schema-section").hidden = !0; D("metadata-section").hidden = !0; D("preview-section").hidden = !0; D("schema-body").innerHTML = ""; D("metadata-body").innerHTML = ""; D("data-head").innerHTML = ""; D("data-body").innerHTML = ""; D("pager").hidden = !0 }
 		function schemaType(e) { let logical = e.logical_type || e.logicalType; if (logical?.type === "INTEGER" && logical.bitWidth) return `${logical.isSigned === false ? "UINT" : "INT"}${logical.bitWidth}`; return logical?.type || e.converted_type || e.type || "group" }
-		function Fr(e, t = "", n = []) { for (let r of e?.children || []) { let i = t ? `${t}.${r.element.name}` : r.element.name; n.push({ name: i, type: schemaType(r.element), repetition: r.element.repetition_type || "OPTIONAL" }); Fr(r, i, n) } return n }
 		function wo(e) { let t = new Set; for (let n of e.row_groups || []) for (let r of n.columns || []) t.add(r.meta_data?.codec || "UNCOMPRESSED"); return [...t].join(", ") || "UNCOMPRESSED" }
 		function shortType(t) { let s = String(t || "value").toLowerCase().replaceAll("_", " "); if (s.includes("timestamp")) return "time"; if (s.includes("decimal")) return "decimal"; if (s.includes("uint64")) return "uint64"; if (s.includes("uint32")) return "uint32"; if (s.includes("int64")) return "int64"; if (s.includes("int32")) return "int32"; if (s.includes("double")) return "float64"; if (s.includes("float")) return "float32"; if (s.includes("boolean")) return "bool"; if (s.includes("utf8") || s.includes("string")) return "text"; if (s.includes("byte array")) return "binary"; if (s.includes("date")) return "date"; if (s.includes("list")) return "list"; if (s.includes("map")) return "map"; return s.replace("fixed len ", "").slice(0, 14) }
-		function columnTypes() { let m = new Map; for (let f of Fr(N.schema)) { m.set(f.name, shortType(f.type)); m.set(f.name.split(".").at(-1), shortType(f.type)) } return m }
-		function mo() { let e = N.metadata, t = [["File", N.file.name], ["Size", po(N.file.size)], ["Rows", Number(e.num_rows).toLocaleString()], ["Row groups", (e.row_groups || []).length.toLocaleString()], ["Format", e.version === 2 ? "Parquet v2" : `Parquet v${e.version}`], ["Codecs", wo(e)]]; D("summary").innerHTML = t.map(([r, i]) => `<div class="fact"><span>${se(i18n(r))}</span><strong title="${se(i)}">${se(i)}</strong></div>`).join(""); D("summary").hidden = !1; D("memory-note").hidden = !1; D("schema-section").hidden = !1; D("metadata-section").hidden = !1; D("preview-section").hidden = !1; D("page-size").value = String(N.pageSize); let n = Fr(N.schema); D("schema-body").innerHTML = n.map(r => `<tr><td>${se(r.name)}</td><td>${se(shortType(r.type))}</td><td>${se(r.repetition)}</td></tr>`).join("") || `<tr><td colspan="3">${i18n('No fields found.')}</td></tr>`; let meta = [["created_by", e.created_by], ...(e.key_value_metadata || []).map(r => [r.key, r.value])].filter(([, v]) => v !== undefined && v !== null && v !== ""); D("metadata-body").innerHTML = meta.map(([k, v]) => `<tr><td>${se(k)}</td><td title="${se(v)}">${se(v)}</td></tr>`).join("") || `<tr><td colspan="2">${i18n('No file metadata found.')}</td></tr>` }
+        function fieldsOf(schema) {
+            const fields = [];
+            function visit(node, parents) {
+                for (const child of node?.children || []) {
+                    const element = child.element;
+                    const path = [...parents, element.name];
+                    const logical = element.logical_type;
+                    let type = shortType(schemaType(element));
+                    if (type === "decimal") type += "(" + (logical?.precision ?? element.precision) + "," + (logical?.scale ?? element.scale ?? 0) + ")";
+                    if (logical?.type === "TIMESTAMP" || logical?.type === "TIME" || /^(TIMESTAMP|TIME)_/.test(element.converted_type || "")) {
+                        const [kind, unit] = (element.converted_type || "").split("_");
+                        type = (logical?.type || kind).toLowerCase() + "(" + (logical?.unit || unit).toLowerCase() +
+                            (logical?.isAdjustedToUTC === false ? ", local" : ", UTC") + ")";
+                    }
+                    const mode = element.repetition_type || "OPTIONAL";
+                    const physical = element.type_length ? element.type + "(" + element.type_length + ")" : element.type;
+                    const storage = [physical, element.field_id != null ? "field_id=" + element.field_id : ""].filter(Boolean).join(" · ");
+                    fields.push({ storage, key: JSON.stringify(path), name: path.map(p => /[.\x60]/.test(p) ? JSON.stringify(p) : p).join("."), path, type, mode });
+                    visit(child, path);
+                }
+            }
+            visit(schema, []);
+            return fields;
+        }
+
+        function sessionFields(session) { return session.fields ??= fieldsOf(session.schema) }
+        function columnTypes() {
+            return new Map(sessionFields(N).filter(f => f.path.length === 1).map(f => [f.path[0], f.type]));
+        }
+        function selectedColumns() { return N.lastColumns.filter(name => !N.hiddenColumns?.has(name)) }
+        function chooseView(view) {
+            N.view = view;
+            const nav = D("mobile-nav");
+            nav.setAttribute("data-view", view);
+            nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+        }
+        function refreshCompareButton() {
+            D("compare-button").hidden = !N.metadata || ![...tabs.values()].some(session => session !== N && session.metadata);
+        }
+        function updateInspectControls() {
+            D("mobile-nav").hidden = !N.metadata;
+            chooseView(N.view || "data");
+            refreshCompareButton();
+            D("columns-button").disabled = !exportable();
+        }
+        function openInspector(title, contents) {
+            D("inspect-title").textContent = title;
+            D("inspect-content").innerHTML = contents;
+            const dialog = D("inspect-dialog");
+            if (!dialog.open) dialog.showModal();
+        }
+        function options(items, selected) {
+            return items.map(([value, label]) => '<option value="' + se(value) + '"' + (value === selected ? ' selected' : '') + '>' + se(label) + '</option>').join("");
+        }
+        function showComparison(otherId) {
+            const peers = [...tabs].filter(([,s]) => s !== N && s.metadata);
+            if (!peers.length) return;
+            const [id, peer] = peers.find(([key]) => key === otherId) || peers[0];
+            const base = new Map(sessionFields(N).map(f => [f.key,f]));
+            const target = new Map(sessionFields(peer).map(f => [f.key,f]));
+            const rows = [];
+            for (const key of new Set([...base.keys(), ...target.keys()])) {
+                const a = base.get(key), b = target.get(key);
+                const describe = f => f ? [f.type, f.mode, f.storage].filter(Boolean).join(" · ") : "—";
+                if (a && b && describe(a) === describe(b)) continue;
+                rows.push('<li><strong>' + se((a || b).name) + '</strong> · ' + i18n(!a ? "Added" : !b ? "Removed" : "Changed") +
+                    '<div>' + se(describe(a)) + ' → ' + se(describe(b)) + '</div></li>');
+            }
+            openInspector(i18n("Compare schemas"), '<p>' + i18n("Base file") + ' · ' + se(N.file.name) + '</p><label>' + i18n("Compare with") +
+                ' <select id="compare-peer">' + options(peers.map(([k,s]) => [k,s.file.name]), id) + '</select></label>' +
+                (rows.length ? '<ul class="changes">' + rows.join("") + '</ul>' : '<p>' + i18n("Schemas match.") + '</p>'));
+            D("compare-peer").onchange = e => showComparison(e.target.value);
+        }
+        function showColumns() {
+            if (!exportable()) return;
+            const names = N.lastColumns;
+            openInspector(i18n("Visible columns"), '<div class="column-list">' + names.map((name, index) =>
+                '<label><input type="checkbox" data-index="' + index + '" ' + (N.hiddenColumns?.has(name) ? '' : 'checked') + '> ' + se(name) + '</label>').join("") + '</div>');
+            const boxes = D("inspect-content").querySelectorAll("input");
+            function guardLast() {
+                const count = selectedColumns().length;
+                boxes.forEach(b => b.disabled = b.checked && count === 1);
+            }
+            boxes.forEach(b => b.onchange = () => {
+                const name = names[Number(b.dataset.index)];
+                N.hiddenColumns ??= new Set();
+                if (b.checked) N.hiddenColumns.delete(name);
+                else N.hiddenColumns.add(name);
+                if (N.hiddenColumns.has(N.sortColumn)) N.sortColumn = null;
+                N.findIndex = 0;
+                renderCurrentFind();
+                guardLast();
+            });
+            guardLast();
+        }
+        function showRow(index) {
+            const row = visibleRows()[index];
+            if (!row) return;
+            const entries = N.lastColumns.map(name => {
+                const value = row[name];
+                const text = value === "" ? '""' : value == null ? "null" : typeof value === "object" &&
+                    !(value instanceof ExactValue || value instanceof Uint8Array || value instanceof Date)
+                    ? JSON.stringify(value, (_, v) => typeof v === "bigint" ? String(v) : v, 2) : go(value);
+                return [name, text];
+            });
+            openInspector(i18n("Row details") + " · " + (N.completedPage.rowStart + N.lastRows.indexOf(row)), entries.map(([name,value], i) =>
+                '<div class="field-detail"><strong>' + se(name) + '</strong><button data-copy="' + i + '">' + i18n("Copy value") + '</button><pre>' + se(value) + '</pre></div>').join(""));
+            D("inspect-content").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+                try {
+                    const [name, text] = entries[Number(b.dataset.copy)];
+                    await copyText(row[name] === "" ? "" : text);
+                    b.textContent = i18n("Copied");
+                }
+                catch { b.textContent = i18n("Select the text to copy") }
+            });
+        }
+
+        function showGroups(columnKey, offset = 0) {
+            const groups = N.metadata.row_groups;
+            const fields = new Map();
+            if (!N.groupStarts) {
+                let start = 0;
+                N.groupStarts = groups.map(group => {
+                    const first = start;
+                    start += Number(group.num_rows);
+                    return first;
+                });
+            }
+            if (!groups.length) {
+                openInspector(i18n("Row groups"), "<p>" + i18n("No row groups.") + "</p>");
+                return;
+            }
+            for (const chunk of groups[0]?.columns || []) {
+                const path = chunk.meta_data?.path_in_schema;
+                if (path) fields.set(JSON.stringify(path), path.join("."));
+            }
+            const selected = columnKey || fields.keys().next().value;
+            const limit = 50;
+            const rows = groups.slice(offset, offset + limit).map((group, i) => {
+                const chunk = group.columns.find(c => JSON.stringify(c.meta_data?.path_in_schema) === selected);
+                const stats = chunk?.meta_data?.statistics;
+                const bound = value => value == null ? i18n("Not recorded") : se(value);
+                return '<tr><td><button data-jump-group="' + (offset+i) + '"' + (Number(group.num_rows) ? '' : ' disabled') + '>#' + (1+offset+i) + '</button></td><td>' +
+                    se(group.num_rows) + '</td><td>' + bound(stats?.min_value ?? stats?.min) + '</td><td>' + bound(stats?.max_value ?? stats?.max) + '</td><td>' + bound(stats?.null_count) + '</td></tr>';
+            });
+            openInspector(i18n("Row groups"), '<label>' + i18n("Field") + ' <select id="group-column">' + options([...fields],selected) +
+                '</select></label><div class="scroll"><table><thead><tr>' + ["Group","Rows","Lower bound","Upper bound","Nulls"].map(k => '<th>' + i18n(k) + '</th>').join("") +
+                '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div><div class="group-nav"><button id="groups-back"' + (offset ? '' : ' disabled') + '>' +
+                i18n("Previous page") + '</button><button id="groups-next"' + (offset + limit < groups.length ? '' : ' disabled') + '>' + i18n("Next page") + '</button></div>');
+            D("group-column").onchange = e => showGroups(e.target.value, offset);
+            D("groups-back").onclick = () => showGroups(selected, offset-limit);
+            D("groups-next").onclick = () => showGroups(selected, offset+limit);
+            D("inspect-content").querySelectorAll("[data-jump-group]").forEach(b => b.onclick = async () => {
+                const session = N, id = activeTab;
+                const start = session.groupStarts[Number(b.dataset.jumpGroup)];
+                D("inspect-dialog").close();
+                chooseView("data");
+                D("preview-content").hidden = false;
+                D("preview-section").querySelector(".section-heading").setAttribute("aria-expanded", "true");
+                session.page = Math.floor(start / session.pageSize);
+                session.sortColumn = null;
+                const request = session.request + 1;
+                await yt(session, id);
+                if (activeSession(id, session) && session.request === request && session.completedPage) {
+                    const button = D("data-body").querySelector('[data-row-source="' + start + '"]');
+                    button?.focus();
+                    button?.scrollIntoView({block:"center", inline:"nearest"});
+                }
+            });
+        }
+        D("mobile-nav").onclick = e => {
+            const button = e.target.closest("[data-view-button]");
+            if (button) {
+                const view = button.dataset.view;
+                chooseView(view);
+                const section = view === "data" ? "preview" : view;
+                D(section + "-content").hidden = false;
+                D(section + "-section").querySelector(".section-heading").setAttribute("aria-expanded", "true");
+            }
+        };
+        D("compare-button").onclick = () => showComparison();
+        D("columns-button").onclick = showColumns;
+        D("groups-button").onclick = () => showGroups();
+        D("inspect-close").onclick = () => D("inspect-dialog").close();
+        D("data-body").onclick = e => {
+            const tr = e.target.closest("tr[data-find-row]");
+            if (tr && findable() && (!e.detail || !window.getSelection()?.toString())) showRow(Number(tr.dataset.findRow));
+        };
+
+		function mo() { let e = N.metadata, t = [["File", N.file.name], ["Size", po(N.file.size)], ["Rows", Number(e.num_rows).toLocaleString()], ["Columns", N.schema.children?.length ?? 0], ["Row groups", (e.row_groups || []).length.toLocaleString()], ["Format", e.version === 2 ? "Parquet v2" : `Parquet v${e.version}`], ["Codecs", wo(e)]]; D("summary").innerHTML = t.map(([r, i]) => `<div class="fact"><span>${se(i18n(r))}</span><strong title="${se(i)}">${se(i)}</strong></div>`).join(""); D("summary").hidden = !1; D("memory-note").hidden = !1; D("schema-section").hidden = !1; D("metadata-section").hidden = !1; D("preview-section").hidden = !1; D("page-size").value = String(N.pageSize); let n = sessionFields(N); D("schema-body").innerHTML = n.map(r => `<tr><td>${se(r.name)}</td><td>${se(r.type)}</td><td>${se(r.mode)}</td></tr>`).join("") || `<tr><td colspan="3">${i18n('No fields found.')}</td></tr>`; let meta = [["created_by", e.created_by], ...(e.key_value_metadata || []).map(r => [r.key, r.value])].filter(([, v]) => v !== undefined && v !== null && v !== ""); D("metadata-body").innerHTML = meta.map(([k, v]) => `<tr><td>${se(k)}</td><td title="${se(v)}">${se(v)}</td></tr>`).join("") || `<tr><td colspan="2">${i18n('No file metadata found.')}</td></tr>` }
 		function renderTabs() {
+            refreshCompareButton();
             let focused = document.activeElement, ownedFocus = focused && D("tabs").contains(focused);
             let kind = ownedFocus ? (focused.dataset.close ? "close" : focused.dataset.tab ? "tab" : null) : null;
             let focusId = kind && focused.dataset[kind];
@@ -1805,7 +2115,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             sessionStatus(session, `Reading rows ${start.toLocaleString()}–${Math.max(start, end - 1).toLocaleString()} of ${session.rows.toLocaleString()}…`, "loading");
             if (activeSession(id, session)) renderSession();
             try {
-                let rows = await Jt({ file, compressors: hn, rowStart: start, rowEnd: end, utf8: false });
+                let rows = await Jt({ file, metadata: session.metadata, compressors: hn, rowStart: start, rowEnd: end, utf8: false });
                 if (!current()) return;
                 let columns = [...new Set(rows.flatMap(row => Object.keys(row)))];
                 // Data and its export identity become available together, only on success.
@@ -1824,7 +2134,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
                 }
             }
         }
-		function compareValues(a, b) { let an = a === null || a === undefined, bn = b === null || b === undefined; if (an || bn) return an === bn ? 0 : an ? 1 : -1; if (a instanceof Date) a = a.getTime(); if (b instanceof Date) b = b.getTime(); if (typeof a === "number" && typeof b === "number") return a - b; if (typeof a === "bigint" && typeof b === "bigint") return a < b ? -1 : a > b ? 1 : 0; let ad = Date.parse(a), bd = Date.parse(b); if (typeof a === "string" && typeof b === "string" && !Number.isNaN(ad) && !Number.isNaN(bd) && /^\d{4}-\d{2}-\d{2}/.test(a) && /^\d{4}-\d{2}-\d{2}/.test(b)) return ad - bd; return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }) }
+		function compareValues(a, b) { if (a instanceof ExactValue && b instanceof ExactValue) return a.integer < b.integer ? -1 : a.integer > b.integer ? 1 : 0; let an = a === null || a === undefined, bn = b === null || b === undefined; if (an || bn) return an === bn ? 0 : an ? 1 : -1; if (a instanceof Date) a = a.getTime(); if (b instanceof Date) b = b.getTime(); if (typeof a === "number" && typeof b === "number") return a - b; if (typeof a === "bigint" && typeof b === "bigint") return a < b ? -1 : a > b ? 1 : 0; let ad = Date.parse(a), bd = Date.parse(b); if (typeof a === "string" && typeof b === "string" && !Number.isNaN(ad) && !Number.isNaN(bd) && /^\d{4}-\d{2}-\d{2}/.test(a) && /^\d{4}-\d{2}-\d{2}/.test(b)) return ad - bd; return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }) }
 		function visibleRows() { let rows = [...N.lastRows]; if (N.sortColumn) rows.sort((a, b) => N.sortDirection * compareValues(a[N.sortColumn], b[N.sortColumn])); return rows }
 
         // Finding is derived only from the active tab's current completed page.
@@ -1865,19 +2175,20 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         }
         function renderTable(start, types) {
             let session = N, id = activeTab, page = N.completedPage;
-            let rows = visibleRows(), cols = N.lastColumns, query = (N.findQuery || "").toLowerCase();
+            let rows = visibleRows(), cols = selectedColumns(), query = (N.findQuery || "").toLowerCase();
             N.findRows = [];
             if (findable() && query) rows.forEach((row, index) => {
                 if (cols.some(column => displayedValue(row[column]).toLowerCase().includes(query))) N.findRows.push(index);
             });
             if (!N.findRows.length || !(N.findIndex >= 0 && N.findIndex < N.findRows.length)) N.findIndex = 0;
+            const originalOffsets = new Map(N.lastRows.map((row, index) => [row, start + index]));
             let matches = new Set(N.findRows), current = N.findRows[N.findIndex];
             D("data-head").innerHTML = "<tr><th>#</th>" + cols.map(c => {
                 let sorted = N.sortColumn === c, order = sorted ? (N.sortDirection === 1 ? "ascending" : "descending") : "none";
                 let action = i18n(!sorted ? "sort ascending" : N.sortDirection === 1 ? "sort descending" : "reset sort");
                 return `<th data-column="${se(c)}" aria-sort="${order}" title="${se(i18n("Click: ascending · click again: descending · third click: reset"))}"><button type="button" class="column-sort" data-sort="${se(c)}" aria-label="${se(c)}: ${action}">${se(c)}${sorted ? `<span class="sort-indicator" aria-hidden="true">${N.sortDirection === 1 ? "↑" : "↓"}</span>` : ""}<span class="type-badge">${se(types.get(c) || "value")}</span></button></th>`;
             }).join("") + "</tr>";
-            D("data-body").innerHTML = rows.map((row, i) => `<tr${matches.has(i) ? ` class="find-match${i === current ? " find-current" : ""}"` : ""} data-find-row="${i}"${i === current ? ' data-find-current="true" aria-current="true"' : ""}><td class="rownum">${(start + i).toLocaleString()}</td>${cols.map(c => `<td title="${se(row[c])}">${cell(row[c])}</td>`).join("")}</tr>`).join("") || `<tr><td>${i18n("No rows in this range.")}</td></tr>`;
+            D("data-body").innerHTML = rows.map((row, i) => `<tr${matches.has(i) ? ` class="find-match${i === current ? " find-current" : ""}"` : ""} data-find-row="${i}"${i === current ? ' data-find-current="true" aria-current="true"' : ""}><td class="rownum"><button type="button" data-row-source="${originalOffsets.get(row)}" aria-label="${i18n("Row details")} ${originalOffsets.get(row)}">${originalOffsets.get(row).toLocaleString()}</button></td>${cols.map(c => `<td title="${se(row[c])}">${cell(row[c])}</td>`).join("")}</tr>`).join("") || `<tr><td>${i18n("No rows in this range.")}</td></tr>`;
             D("sort-note").hidden = !N.sortColumn;
             renderFindControls();
             D("data-head").querySelectorAll("th[data-column]").forEach(th => th.onclick = () => {
@@ -1898,6 +2209,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
 		async function activate(id) {
             let session = tabs.get(id);
             if (!session) return;
+            if (D("inspect-dialog").open) D("inspect-dialog").close();
             activeTab = id;
             N = session;
             renderTabs();
@@ -1913,6 +2225,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             session.loading = true;
             sessionStatus(session, "Reading Parquet metadata…", "loading");
             tabs.set(id, session);
+            if (D("inspect-dialog").open) D("inspect-dialog").close();
             activeTab = id;
             N = session;
             renderTabs();
@@ -1926,6 +2239,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
                 if (!current()) return;
                 session.metadata = metadata;
                 session.schema = J(metadata);
+                refreshCompareButton();
                 session.rows = Number(metadata.num_rows);
                 await yt(session, id);
             } catch (err) {
@@ -1941,7 +2255,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             }
         }
 		async function Rr(files) { for (let e of [...files || []]) await openOne(e) }
-		function csv() { if (!exportable()) return ""; let q = v => go(v).replaceAll('"', '""'), cols = N.completedPage.columns, lines = [cols.map(q => `"${q}"`).join(",")]; for (let r of visibleRows()) lines.push(cols.map(c => `"${q(r[c])}"`).join(",")); return lines.join("\r\n") }
+		function csv() { if (!exportable()) return ""; let q = v => go(v).replaceAll('"', '""'), cols = selectedColumns(), lines = [cols.map(q => `"${q}"`).join(",")]; for (let r of visibleRows()) lines.push(cols.map(c => `"${q(r[c])}"`).join(",")); return lines.join("\r\n") }
 		async function copyText(text) { if (navigator.clipboard?.writeText && window.isSecureContext) return navigator.clipboard.writeText(text); let area = document.createElement("textarea"); area.value = text; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0"; document.body.append(area); area.select(); let ok = document.execCommand("copy"); area.remove(); if (!ok) throw new Error("copy command failed") }
 		function downloadCsv() { if (!exportable()) return; let page = N.completedPage, blob = new Blob(["\ufeff", csv()], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), a = document.createElement("a"), base = page.file.name.replace(/\.parquet$/i, "") || "parquet-preview"; a.href = url; a.download = `${base}-page-${page.page + 1}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 0) }
 		D("choose-file").onclick = () => D("file").click();
