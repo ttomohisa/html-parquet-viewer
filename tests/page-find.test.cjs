@@ -51,7 +51,8 @@ function setup() {
   }
   const close = id => D('tabs').onclick({ target: { closest: selector => selector === '[data-close]' ? { dataset: { close: id } } : null } });
   const switchTab = id => D('tabs').onclick({ target: { closest: selector => selector === '[data-tab]' ? { dataset: { tab: id } } : null } });
-  const snapshot = () => JSON.stringify([...elements].filter(([id]) => id !== 'tabs').map(([id, e]) => [id, e.innerHTML, e.textContent, e.className, e.hidden, e.disabled, e.value]));
+  // File-list controls reflect all open sessions. The snapshot covers the active preview.
+  const snapshot = () => JSON.stringify([...elements].filter(([id]) => id !== 'tabs' && id !== 'compare-button').map(([id, e]) => [id, e.innerHTML, e.textContent, e.className, e.hidden, e.disabled, e.value]));
   return { ctx, run, D, reads, metadataReads, downloads, blobs, copied, timers, scrolls, seed, close, switchTab, snapshot };
 }
 async function loaded(h, id, rows) {
@@ -158,6 +159,7 @@ test('background completion, failure and closed requests cannot change active fi
     if (fail) read.reject(new Error('late')); else read.resolve([{ v: 'a' }]); await pending;
     assert.equal(h.snapshot(), before);
     const again = h.ctx.yt(h.run("tabs.get('a')"), 'a'); const closedRead = h.reads.at(-1); await h.close('a');
+    assert.equal(h.D('compare-button').hidden, true);
     closedRead.resolve([{ v: 'a' }]); await again; assert.equal(h.snapshot(), before);
   }
 });

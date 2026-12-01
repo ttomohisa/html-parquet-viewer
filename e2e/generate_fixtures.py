@@ -39,3 +39,33 @@ for codec, page_version, dictionary in matrix:
     assert opened.metadata.num_rows == count
     assert opened.metadata.num_row_groups == 8
     print(f"{codec}: {dest.stat().st_size} bytes, page v{page_version}, {opened.metadata.num_row_groups} groups")
+
+# Close values deliberately collide if decoded through Number or JavaScript Date.
+from decimal import Decimal
+
+precision_table = pa.table({
+    "id": pa.array([3, 2, 1], type=pa.int64()),
+    "payload": pa.array([{"id": s} for s in ["three", "two", "one"]]),
+    "amount": pa.array([Decimal(v) for v in ["90071992547409.93", "90071992547409.92", "-0.01"]],
+                       type=pa.decimal128(20, 2)),
+    "stamp": pa.array([123457, 123456, -1], type=pa.timestamp("us", tz="UTC")),
+    "local_stamp": pa.array([123457, 123456, -1], type=pa.timestamp("ns")),
+})
+pq.write_table(precision_table, out / "precision.parquet", row_group_size=2)
+old_table = precision_table.drop(["payload", "local_stamp"]).set_column(
+    2, "stamp", pa.array([123, 123, -1], type=pa.timestamp("ms", tz="UTC")))
+pq.write_table(old_table, out / "older-schema.parquet", write_statistics=False)
+
+# Raw IEEE half-precision 1.5 (0x3e00) avoids a NumPy test dependency.
+count = 250
+half = pa.Array.from_buffers(pa.float16(), count, [None, pa.py_buffer(b"\x00\x3e" * count)])
+review = pa.table({
+    "10": range(count),
+    "2": range(count),
+    "samples": pa.array([[1., float("nan"), float("inf"), float("-inf"), None]] * count,
+                        type=pa.list_(pa.float64())),
+    "half": half,
+    "blob": [bytes(range(40))] * count,
+})
+pq.write_table(review, out / "review-base.parquet")
+pq.write_table(review.select(["2", "10", "samples", "half", "blob"]), out / "review-reordered.parquet")

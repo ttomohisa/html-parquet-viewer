@@ -235,3 +235,127 @@ test('synthetic Parquet codec matrix also renders correct raw bytes and Unicode 
   } catch (err) { await captureOnFailure(h.page, err, 'codec-browser'); }
   finally { await h.close(); }
 });
+
+test('exact values, mobile inspection, schema differences and column statistics', { timeout: 60000 }, async () => {
+  const h = await openPage({ width: 390, url: pathToFileURL(htmlFile).href });
+  try {
+    const { page } = h;
+    const fixture = name => path.join(root, 'e2e/generated-fixtures', name + '.parquet');
+    await page.locator('#file').setInputFiles([fixture('older-schema'), fixture('precision')]);
+    await page.waitForFunction(() => document.querySelector('#tabs .active')?.textContent.includes('precision')
+      && !document.querySelector('#download-csv').disabled);
+    assert.equal(await page.locator('th[data-column="id"] .type-badge').innerText(), 'int64');
+    const csv = await downloadCsv(page);
+    assert.match(csv.value, /90071992547409\.93/);
+    assert.match(csv.value, /90071992547409\.92/);
+    assert.match(csv.value, /1969-12-31T23:59:59\.999999Z/);
+    assert.match(csv.value, /1970-01-01T00:00:00\.000123457"/);
+    assert.match(csv.value, /1970-01-01T00:00:00\.123456Z/);
+    for (const column of ['amount', 'stamp']) {
+      await page.locator('[data-sort="' + column + '"]').click();
+      const values = await page.locator('[data-row-source]').evaluateAll(nodes => nodes.map(n => n.dataset.rowSource));
+      assert.deepEqual(values, ['2', '1', '0']);
+    }
+    await page.locator('#columns-button').click();
+    await page.getByLabel('payload', { exact: true }).uncheck();
+    await page.locator('#inspect-close').click();
+    assert.equal(await page.locator('th[data-column="payload"]').count(), 0);
+    assert.doesNotMatch((await downloadCsv(page)).value, /"payload"/);
+    await page.locator('[data-row-source="2"]').click();
+    assert.match(await page.locator('#inspect-content').innerText(), /"id": "one"/);
+    await page.locator('#inspect-close').click();
+    await page.locator('#compare-button').click();
+    const diff = await page.locator('#inspect-content').innerText();
+    assert.match(diff, /stamp · Changed/);
+    assert.match(diff, /payload\.id · Removed/);
+    await page.locator('#inspect-close').click();
+    await page.locator('[data-view-button][data-view="metadata"]').click();
+    await page.locator('#groups-button').click();
+    await page.locator('#group-column').selectOption({ label: 'amount' });
+    const bounds = await page.locator('#inspect-content tbody tr').first().locator('td').allTextContents();
+    assert.deepEqual(bounds.slice(1), ['2','90071992547409.92','90071992547409.93','0']);
+    await page.locator('[data-jump-group="1"]').click();
+    await page.waitForFunction(() => document.activeElement?.dataset.rowSource === '2');
+    assert.ok(await page.locator('#preview-section').isVisible());
+    await page.locator('#tabs [data-tab]').first().click();
+    await page.locator('[data-view-button][data-view="metadata"]').click();
+    await page.locator('#groups-button').click();
+    assert.match(await page.locator('#inspect-content tbody').innerText(), /Not recorded/);
+    await page.locator('#inspect-close').click();
+    await page.locator('#tabs [data-close]').last().click();
+    assert.ok(await page.locator('#compare-button').isHidden());
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } finally { await h.close(); }
+});
+
+test('row-group navigation crosses preview pages without rereading the footer', { timeout: 60000 }, async () => {
+  const h = await openPage({ width: 390, locale: 'ja-JP' });
+  try {
+    const { page } = h;
+    await loadSample(page);
+    const firstRow = await page.locator('#data-body tr').first().boundingBox();
+    assert.ok(firstRow.y + firstRow.height < 840, 'first row visible after opening the sample');
+    await page.evaluate(() => {
+      window.footerReads = 0;
+      const slice = File.prototype.slice;
+      File.prototype.slice = function(start, end, ...args) {
+        if (end === this.size) window.footerReads++;
+        return slice.call(this, start, end, ...args);
+      };
+    });
+    await page.locator('[data-view-button][data-view="metadata"]').click();
+    await page.locator('#groups-button').click();
+    await page.locator('#groups-next').click();
+    await page.locator('[data-jump-group="50"]').click();
+    await page.waitForFunction(() => document.activeElement?.dataset.rowSource === '1250');
+    assert.equal(await page.locator('#row-jump').inputValue(), '13');
+    assert.equal(await page.evaluate(() => window.footerReads), 0);
+    assert.deepEqual(h.errors, []);
+  } finally { await h.close(); }
+});
+
+test('review regressions: column order, FLOAT16, special floats, full hex and invalid page input', { timeout: 60000 }, async () => {
+  const h = await openPage({ locale: 'ja-JP' });
+  try {
+    const { page, context } = h;
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(localUrl).origin });
+    const fixture = name => path.join(root, 'e2e/generated-fixtures', name + '.parquet');
+    await page.locator('#file').setInputFiles([fixture('review-reordered'), fixture('review-base')]);
+    await page.waitForFunction(() => document.querySelector('#tabs .active')?.textContent.includes('review-base')
+      && !document.querySelector('#download-csv').disabled);
+    assert.equal(await page.locator('th[data-column="half"] .type-badge').innerText(), 'float16');
+    assert.match(await page.locator('#schema-body').innerText(), /half\s+float16/);
+    const special = '[1,NaN,Infinity,-Infinity,null]';
+    assert.ok((await page.locator('#data-body tr').first().innerText()).includes(special));
+    const csv = await downloadCsv(page);
+    assert.ok(csv.value.includes('"' + special + '"'));
+    assert.ok(csv.value.startsWith('\uFEFF"10","2"'));
+    await page.locator('#compare-button').click();
+    const diff = await page.locator('#inspect-content').innerText();
+    assert.match(diff, /列順が異なります/);
+    assert.match(diff, /10 · 1 → 2/);
+    assert.match(diff, /2 · 2 → 1/);
+    assert.doesNotMatch(diff, /一致しています/);
+    await page.locator('#inspect-close').click();
+    await page.locator('[data-row-source="0"]').click();
+    const detail = page.locator('.field-detail').filter({ has: page.getByText('samples', { exact: true }) });
+    assert.equal((await detail.locator('pre').innerText()).replace(/\s/g,''), special);
+    await page.getByRole('button', { name: '16進数をすべてコピー' }).click();
+    const fullHex = Buffer.from(Array.from({length:40}, (_, i) => i)).toString('hex');
+    await page.waitForFunction(async hex => await navigator.clipboard.readText() === hex, fullHex);
+    await page.locator('#inspect-close').click();
+    await page.locator('#next').click();
+    await page.locator('[data-row-source="100"]').waitFor();
+    const jump = page.locator('#row-jump');
+    for (const invalid of ['1.5', '', '0', '-1', '4', '1e2']) {
+      await jump.fill(invalid);
+      await jump.press('Enter');
+      assert.equal(await jump.inputValue(), '2');
+      assert.equal(await page.locator('[data-row-source]').first().getAttribute('data-row-source'), '100');
+    }
+    assert.match((await downloadCsv(page)).filename, /page-2\.csv$/);
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } finally { await h.close(); }
+});
