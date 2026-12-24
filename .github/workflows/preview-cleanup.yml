@@ -1,68 +1,69 @@
+# Only the default-branch workflow can access Cloudflare. Never check out a PR here.
 name: Cleanup PR preview
-
 on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - closed
+  workflow_run:
+    workflows: [PR preview closed]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Closed PR number to clean up
+        type: string
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  group: cloudflare-pr-preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  pull-requests: read
 
 env:
-  WRANGLER_VERSION: "4.135.0"
+  ALLOWED_BASE_BRANCHES: '["main"]'
 
 jobs:
-  cleanup:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  resolve:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.pr.outputs.result }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          node-version: 24
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Verify the closed PR
+        id: pr
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        with:
+          result-encoding: string
+          script: |
+            const { resolve } = require('./.github/scripts/preview-cleanup.cjs');
+            return await resolve({ github, context, core });
 
-      - name: Check Cloudflare preview credentials
-        id: cloudflare
+  cleanup:
+    needs: resolve
+    if: needs.resolve.outputs.number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: cloudflare-pr-preview-${{ needs.resolve.outputs.number }}
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Recheck PR state and delete only its preview
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         env:
+          LOCKED_PR: ${{ needs.resolve.outputs.number }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare Preview cleanup skipped because credentials are not configured."
-          fi
-
-      - name: Delete Cloudflare Preview
-        if: steps.cloudflare.outputs.configured == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-          PREVIEW_NAME="r${{ github.event.repository.id }}-pr-${{ github.event.pull_request.number }}"
-
-          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Za-z0-9_-]+$ ]]; then
-            echo "::warning::Cloudflare Preview cleanup skipped because CLOUDFLARE_ACCOUNT_ID contains invalid characters."
-            exit 0
-          fi
-
-          if ! npx --yes "wrangler@${WRANGLER_VERSION}" preview delete \
-            --config wrangler.preview.jsonc \
-            --name "$PREVIEW_NAME" \
-            --skip-confirmation; then
-            echo "::warning::Cloudflare Preview '$PREVIEW_NAME' could not be deleted (it may already be absent)."
-          fi
+        with:
+          script: |
+            const { remove } = require('./.github/scripts/preview-cleanup.cjs');
+            await remove({ github, context, core }, process.env.LOCKED_PR);

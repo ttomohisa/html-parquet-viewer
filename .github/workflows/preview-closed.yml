@@ -1,0 +1,16 @@
+name: PR preview closed
+run-name: Close preview for PR ${{ github.event.pull_request.number || github.event.number }}
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "PR closed"
