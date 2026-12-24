@@ -73,6 +73,8 @@ The viewer is intentionally a **preview and inspection** tool, not a full query 
 
 ## UI notes
 
+Use **JA** or **EN** in the header to switch languages. Select **?** for tips on opening local files, searching rows and exporting CSV. Press Esc to close Help.
+
 | Interaction | Behavior |
 |---|---|
 | Click a column header, or focus its button and press Enter / Space | Ascending sort for the current page |

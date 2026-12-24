@@ -564,7 +564,84 @@
             section { margin-top: 10px }
             #preview-section .section-title { gap: 5px }
         }
-    </style>
+
+    /* Browser Kitty header controls. Keep the touch targets on both layouts. */
+    [data-bk-actions] {
+      --bk-control-color: #666963;
+      --bk-control-hover: #20211f;
+      justify-content: flex-end;
+      align-items: center;
+      column-gap: 16px;
+    }
+    [data-bk-actions] > button[data-bk-action] {
+      box-sizing: border-box;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--bk-control-color);
+      font: 750 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: normal;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    [data-bk-actions] > [data-bk-action="help"] svg {
+      display: block;
+      width: 20px;
+      height: 20px;
+    }
+    [data-bk-actions] > button[data-bk-action]:hover {
+      color: var(--bk-control-hover);
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-bk-actions] > button[data-bk-action]:active { transform: none; opacity: .65; }
+    [data-bk-actions] > button[data-bk-action]:focus:not(:focus-visible) { outline: none; }
+    [data-bk-actions] > button[data-bk-action]:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -3px;
+    }
+    @media (max-width: 680px), (pointer: coarse) {
+      [data-bk-actions] { column-gap: 8px; }
+    }
+    .header-actions { display: flex; flex: none; }
+    body:has(#helpDialog[open]) { overflow: hidden; }
+    #helpDialog {
+      width: min(36rem, calc(100% - 24px));
+      max-height: calc(100dvh - 32px);
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: var(--text);
+      background: var(--panel);
+    }
+    #helpDialog[open] { display: flex; flex-direction: column; }
+    #helpDialog::backdrop { background: rgb(23 32 51 / 45%); }
+    #helpDialog header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+    }
+    #helpDialog h2 { font-size: 1.25rem; margin: 0; }
+    #closeHelpButton { min-height: 44px; flex: none; }
+    #helpDialog .dialog-body {
+      padding: 16px 18px max(20px, env(safe-area-inset-bottom));
+      overflow-y: auto; overscroll-behavior: contain;
+    }
+    #helpDialog h3 { font-size: 1rem; margin: 0 0 6px; }
+    #helpDialog p { margin: 0; line-height: 1.65; }
+    #helpDialog p + h3 { margin-top: 18px; }
+  </style>
 </head>
 
 <body>
@@ -580,7 +657,11 @@
 </svg>
 
 				<h1>HTML Parquet Viewer</h1>
-			</div><button id="language" class="lang-toggle" type="button" aria-label="Switch to Japanese" title="Switch to Japanese">JA</button></div>
+			</div>
+            <div class="header-actions" data-bk-actions>
+                <button id="language" class="lang-toggle" type="button" aria-label="Switch to Japanese" title="Switch to Japanese" data-bk-action="language">JA</button>
+                <button id="helpButton" type="button" data-i18n-aria-label="How to use &amp; notes" data-i18n-title="How to use &amp; notes" aria-label="How to use &amp; notes" title="How to use &amp; notes" data-bk-action="help" aria-haspopup="dialog" aria-controls="helpDialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.35 2.35 0 1 1 3.72 1.9c-.92.67-1.52 1.12-1.52 2.1"/><path d="M12 17h.01"/></svg></button>
+            </div></div>
 
 			<p data-i18n="A self-contained, offline Parquet file viewer. Your files never leave this browser.">A self-contained, offline Parquet file viewer. Your files never leave this browser.</p>
 		</header>
@@ -599,6 +680,20 @@
             <button type="button" data-view-button data-view="metadata" data-i18n="File metadata">File metadata</button>
         </nav>
         <button type="button" id="compare-button" hidden data-i18n="Compare schemas">Compare schemas</button>
+        <dialog id="helpDialog" aria-labelledby="helpTitle" data-bk-panel="help">
+            <header>
+                <h2 id="helpTitle" data-i18n="How to use &amp; notes">How to use &amp; notes</h2>
+                <button id="closeHelpButton" type="button" data-i18n="Close" autofocus>Close</button>
+            </header>
+            <div class="dialog-body" tabindex="0">
+                <h3 data-i18n="Open a file">Open a file</h3>
+                <p data-i18n="Choose one or more Parquet files. Use the tabs to switch files and compare their schemas.">Choose one or more Parquet files. Use the tabs to switch files and compare their schemas.</p>
+                <h3 data-i18n="Find and export rows">Find and export rows</h3>
+                <p data-i18n="Search only covers the current page. Use the page controls to move through the file. CSV includes the visible columns on the current page.">Search only covers the current page. Use the page controls to move through the file. CSV includes the visible columns on the current page.</p>
+                <h3 data-i18n="Privacy and file support">Privacy and file support</h3>
+                <p data-i18n="Files stay in this browser. Closing the tab clears the preview. Some encodings and compression methods cannot be read.">Files stay in this browser. Closing the tab clears the preview. Some encodings and compression methods cannot be read.</p>
+            </div>
+        </dialog>
         <dialog id="inspect-dialog" aria-labelledby="inspect-title">
             <header><h2 id="inspect-title"></h2><button type="button" id="inspect-close" data-i18n="Close" autofocus>Close</button></header>
             <div id="inspect-content"></div>
@@ -1662,6 +1757,13 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
 
         // The UI language is independent from raw Parquet values, CSV, and decoder behavior.
         const JA = {
+            "How to use & notes": "使い方と注意事項",
+            "Open a file": "ファイルを開く",
+            "Choose one or more Parquet files. Use the tabs to switch files and compare their schemas.": "Parquetファイルを選びます。複数開くと、タブで切り替えたり、スキーマを比較したりできます。",
+            "Find and export rows": "行を探してCSVに保存する",
+            "Search only covers the current page. Use the page controls to move through the file. CSV includes the visible columns on the current page.": "検索の対象は表示中のページです。ページを切り替えてほかの行を確認できます。CSVに保存されるのは、表示中のページで選択した列だけです。",
+            "Privacy and file support": "データの扱いと制限",
+            "Files stay in this browser. Closing the tab clears the preview. Some encodings and compression methods cannot be read.": "ファイルはブラウザー内で処理し、外部には送信しません。タブを閉じるとプレビューは消えます。符号化方式や圧縮方式によっては開けないファイルがあります。",
             "Data": "データ", "Compare schemas": "スキーマを比較", "Added": "追加", "Removed": "削除", "Changed": "変更",
             "Base file": "基準ファイル", "Compare with": "比較先", "Schemas match.": "スキーマは一致しています。",
             "Column order differs": "列順が異なります", "Copy full hex": "16進数をすべてコピー",
@@ -2148,6 +2250,19 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         D("compare-button").onclick = () => showComparison();
         D("columns-button").onclick = showColumns;
         D("groups-button").onclick = () => showGroups();
+        const helpDialog = D("helpDialog");
+        D("helpButton").onclick = () => {
+            helpDialog.showModal();
+            helpDialog.querySelector(".dialog-body").scrollTop = 0;
+        };
+        D("closeHelpButton").onclick = () => helpDialog.close();
+        helpDialog.onclick = event => {
+            if (event.target !== helpDialog) return;
+            const rect = helpDialog.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right ||
+                event.clientY < rect.top || event.clientY > rect.bottom) helpDialog.close();
+        };
+        helpDialog.addEventListener("close", () => D("helpButton").focus({preventScroll: true}));
         D("inspect-close").onclick = () => D("inspect-dialog").close();
         D("data-body").onclick = e => {
             const tr = e.target.closest("tr[data-find-row]");

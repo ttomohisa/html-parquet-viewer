@@ -32,9 +32,39 @@ async function waitForDeployment(url, digest) {
   }
 }
 
+async function checkHeader(page, lang, language, help, dialog) {
+  // Older PRs can still use the previous header. Their interaction tests run below.
+  if (!await page.locator('[data-bk-actions]').count()) return;
+  const target = lang === 'ja' ? 'EN' : 'JA';
+  const switchLabel = lang === 'ja' ? '英語に切り替え' : 'Switch to Japanese';
+  const helpLabel = lang === 'ja' ? '使い方と注意事項' : 'How to use & notes';
+  assert.equal((await language.innerText()).trim(), target);
+  assert.equal(await help.getAttribute('aria-controls'), await dialog.getAttribute('id'));
+  assert.equal(await help.getAttribute('aria-haspopup'), 'dialog');
+  for (const [control, action, label] of [[language, 'language', switchLabel], [help, 'help', helpLabel]]) {
+    assert.equal(await control.getAttribute('data-bk-action'), action);
+    assert.equal(await control.getAttribute('aria-label'), label);
+    assert.equal(await control.getAttribute('title'), label);
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const [left, right, icon] = await Promise.all([
+    language.boundingBox(), help.boundingBox(), help.locator('svg').boundingBox()
+  ]);
+  const gap = await page.evaluate(() => matchMedia('(max-width: 680px), (pointer: coarse)').matches ? 8 : 16);
+  for (const rect of [left, right]) {
+    assert.ok(rect && Math.abs(rect.width - 44) < 1 && Math.abs(rect.height - 44) < 1, 'Expected 44px buttons');
+    assert.ok(rect.x >= -1 && rect.x + rect.width <= page.viewportSize().width + 1, 'Button off screen');
+  }
+  assert.ok(icon && Math.abs(icon.width - 20) < 1 && Math.abs(icon.height - 20) < 1, 'Expected 20px Help icon');
+  assert.ok(Math.abs(left.y - right.y) < 1 && Math.abs(right.x - left.x - left.width - gap) < 1,
+    'Expected language and Help side by side in that order');
+}
+
 async function checkControls(page) {
   const language = page.locator('#language');
   const file = page.locator('#choose-file');
+  const help = page.locator('#helpButton');
+  const dialog = page.locator('#helpDialog');
   await language.waitFor();
   await file.waitFor();
   assert.ok((await page.title()).trim(), 'Empty title');
@@ -49,6 +79,16 @@ async function checkControls(page) {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), file.click()]);
     assert.equal(await chooser.element().getAttribute('id'), 'file');
     await chooser.setFiles([]);
+    if (await help.count()) {
+      await checkHeader(page, lang, language, help, dialog);
+      await help.press('Enter');
+      await dialog.waitFor({state:'visible'});
+      assert.equal(await dialog.locator('h2').innerText(), lang === 'ja' ? '使い方と注意事項' : 'How to use & notes');
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Horizontal help overflow');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'hidden'});
+      assert.ok(await help.evaluate(el => el === document.activeElement), 'Help focus was lost');
+    }
     await language.click();
   }
   await page.locator('html[lang|="' + initial + '"]').waitFor({state:'attached'});
@@ -100,7 +140,7 @@ async function checkViewport(browser, url, digest, width, height) {
     assert.ok(verified, 'The published document was not verified');
     await checkControls(page);
     assert.deepEqual(problems, [], 'Browser errors or additional requests');
-    console.log('PASS', label, 'HTML, ja/en, file chooser, layout, network');
+    console.log('PASS', label, 'HTML, ja/en, file chooser, help, layout, network');
   } catch (error) {
     await page.screenshot({path:'test-results/preview-browser/' + label + '.png', timeout:5000}).catch(() => {});
     throw error;
