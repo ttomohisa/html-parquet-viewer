@@ -32,6 +32,51 @@ async function waitForDeployment(url, digest) {
   }
 }
 
+async function checkAbout(page, dialog, language) {
+  const ja = language === 'ja';
+  const footer = page.locator('[data-bk-footer]');
+  const info = dialog.locator('[data-bk-about]');
+  // A PR opened before this migration may still be waiting for review.
+  if (!await info.count() && !await footer.count()) return;
+  assert.equal(await info.count(), 1, 'Missing About section');
+  assert.equal(await footer.count(), 1, 'Expected exactly one footer');
+  const summary = info.locator(':scope > summary');
+  assert.equal((await summary.innerText()).trim(), ja ? 'アプリ情報' : 'About this app');
+  assert.ok(!await info.evaluate(node => node.open), 'About must start collapsed');
+  await summary.click();
+  const version = await info.locator('[data-bk-info]').getAttribute('data-version');
+  assert.ok(version && (await info.innerText()).includes(version), 'Missing release version');
+  const header = await page.locator('[data-bk-action="help"]:visible').first().evaluate(node =>
+    node.closest('header,[role="banner"],.app-header,.mobile-header')?.innerText || '');
+  assert.ok(!header.includes(version), 'Keep the release version outside the header');
+  assert.match(await info.innerText(), /\d{4}-\d\d-\d\d \d\d:\d\d UTC/);
+  const desktop = page.viewportSize().width > 820;
+  assert.equal(await footer.isVisible(), desktop, 'Unexpected footer breakpoint');
+  if (desktop) {
+    assert.ok((await footer.innerText()).includes('v' + version), 'Footer and Help disagree');
+    assert.match(await footer.innerText(), ja ? /アプリ本体|ライセンス/ : /App license|Licenses/);
+  }
+  const button = info.getByRole('button', {name: ja ? 'バージョン情報をコピー' : 'Copy version info', exact: true});
+  await button.waitFor({state:'visible',timeout:6000});
+  assert.equal(await button.count(), 1, 'Copy version info control');
+  const license = info.locator('[data-bk-license]');
+  await license.locator(':scope > summary').click();
+  const original = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../LICENSE'), 'utf8');
+  const norm = text => text.replace(/\s+/gu, '');
+  const text = license.locator('pre').first();
+  await text.waitFor({state:'visible'});
+  const expected = norm(original);
+  await page.waitForFunction(value => {
+    const pre = document.querySelector('[data-bk-license] pre');
+    return pre?.textContent.replace(/\s+/gu, '').includes(value);
+  }, expected, {timeout: 7000});
+  assert.ok(expected.length > 800 && norm(await text.innerText()).includes(expected), 'Missing original license text');
+  assert.ok(await text.evaluate(node => node.scrollWidth <= node.clientWidth + 2), 'Overflow in license text');
+  await license.locator(':scope > summary').click();
+  await summary.click();
+}
+
+
 async function checkHeader(page, lang, language, help, dialog) {
   // Older PRs can still use the previous header. Their interaction tests run below.
   if (!await page.locator('[data-bk-actions]').count()) return;
@@ -83,6 +128,7 @@ async function checkControls(page) {
       await checkHeader(page, lang, language, help, dialog);
       await help.press('Enter');
       await dialog.waitFor({state:'visible'});
+      await checkAbout(page, dialog, lang);
       assert.equal(await dialog.locator('h2').innerText(), lang === 'ja' ? '使い方と注意事項' : 'How to use & notes');
       assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Horizontal help overflow');
       await page.keyboard.press('Escape');
