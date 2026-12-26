@@ -91,6 +91,28 @@ async function captureOnFailure(page, err, label) {
   throw err;
 }
 
+test('offline About shows the copy data in both languages', { timeout: 45000 }, async () => {
+  const h = await openPage({ url: pathToFileURL(htmlFile).href, locale: 'ja-JP', width: 320 });
+  try {
+    const { page } = h;
+    const about = page.locator('[data-bk-about]');
+    for (const language of ['ja', 'en']) {
+      if (language === 'en') await page.locator('#language').click();
+      assert.equal(await page.locator('html').getAttribute('lang'), language);
+      await page.locator('[data-bk-action="help"]:visible').click();
+      await about.locator(':scope > summary').click();
+      const info = await about.locator('[data-bk-info]').evaluate(el => ({ ...el.dataset }));
+      assert.match(info.built, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
+      const shown = await about.innerText();
+      assert.ok(shown.includes(info.version) && shown.includes(info.built), language);
+      await page.keyboard.press('Escape');
+      await about.waitFor({ state: 'hidden' });
+    }
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } finally { await h.close(); }
+});
+
 test('Japanese/English selection persists and narrow viewports stay usable', { timeout: 90000 }, async () => {
   const h = await openPage({ locale: 'ja-JP', width: 320 });
   try {
