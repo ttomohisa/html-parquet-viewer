@@ -158,6 +158,12 @@ Bug reports with a reproducible file are welcome. Please remove sensitive data b
 
 In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
 
+## v1.1.2
+
+Show the same UTC build time in About this app and Copy version info. Check the displayed version and timestamp against the release metadata.
+
+ヘルプの「アプリ情報」に表示する生成日時を「バージョン情報をコピー」の日時と揃えました。表示と配布情報の一致をテストで確認します。
+
 ## v1.1.1
 
 On a row number, use Up or Down to move, Home or End to jump, and Enter to open details. Tab leaves the rows. File controls expose the active file independently of its close button.
