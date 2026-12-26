@@ -706,7 +706,7 @@
 			<div class="hint" data-i18n="Select one or more files, or drag and drop them here">Select one or more files, or drag and drop them here</div>
 		</div>
 		<p id="status" role="status" aria-live="polite"></p>
-		<div id="tabs" role="tablist" aria-label="Open files" data-i18n-aria-label="Open files"></div>
+		<div id="tabs" role="group" aria-label="Open files" data-i18n-aria-label="Open files"></div>
 		<div id="summary" hidden></div>
 		<p id="memory-note" hidden data-i18n="Preview reads only the current page from the file. The full file is not expanded into memory.">Preview reads only the current page from the file. The full file is not expanded into
 			memory.</p>
@@ -726,7 +726,8 @@
                 <p data-i18n="Choose one or more Parquet files. Use the tabs to switch files and compare their schemas.">Choose one or more Parquet files. Use the tabs to switch files and compare their schemas.</p>
                 <h3 data-i18n="Find and export rows">Find and export rows</h3>
                 <p data-i18n="Search only covers the current page. Use the page controls to move through the file. CSV includes the visible columns on the current page.">Search only covers the current page. Use the page controls to move through the file. CSV includes the visible columns on the current page.</p>
-                <h3 data-i18n="Privacy and file support">Privacy and file support</h3>
+                <p data-i18n="On a row number, use Up or Down to move, Home or End to jump, and Enter to open details. Tab leaves the rows.">On a row number, use Up or Down to move, Home or End to jump, and Enter to open details. Tab leaves the rows.</p>
+				<h3 data-i18n="Privacy and file support">Privacy and file support</h3>
                 <p data-i18n="Files stay in this browser. Closing the tab clears the preview. Some encodings and compression methods cannot be read.">Files stay in this browser. Closing the tab clears the preview. Some encodings and compression methods cannot be read.</p>
       <details class="build-details" data-bk-about>
         <summary>
@@ -735,7 +736,7 @@
           <svg class="about-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <dl class="about-list">
-          <div class="about-row"><dt><span data-bk-ja>バージョン</span><span data-bk-en>Version</span></dt><dd>1.1.0</dd></div>
+          <div class="about-row"><dt><span data-bk-ja>バージョン</span><span data-bk-en>Version</span></dt><dd>1.1.1</dd></div>
           <div class="about-row"><dt><span data-bk-ja>本体ライセンス</span><span data-bk-en>App license</span></dt><dd>MIT License</dd></div>
           <div class="about-row"><dt><span data-bk-ja>生成日時</span><span data-bk-en>Built</span></dt><dd>2026-12-25 07:46 UTC</dd></div>
         </dl>
@@ -763,7 +764,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
         </details>
-        <div data-bk-info data-name="HTML Parquet Viewer" data-version="1.1.0" data-built="2026-12-25 07:46 UTC" data-revision="" data-variant="">
+        <div data-bk-info data-name="HTML Parquet Viewer" data-version="1.1.1" data-built="2026-12-26 01:45 UTC" data-revision="" data-variant="">
           <p class="bk-credit">Copyright (c) 2026 Tomohisa Takagi</p>
           <div class="bk-source"><span data-bk-ja>ソースコード</span><span data-bk-en>Source code</span><a data-bk-source href="https://github.com/ttomohisa/html-parquet-viewer" target="_blank" rel="noopener noreferrer">https://github.com/ttomohisa/html-parquet-viewer</a></div>
           <div class="bk-actions">
@@ -903,7 +904,7 @@ THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRES
 	</main>
   <footer data-bk-footer>
     <div class="footer-inner">
-      <div class="footer-meta"><span>v1.1.0</span><span aria-hidden="true">·</span><span><span data-bk-ja>アプリ本体</span><span data-bk-en>App license</span> MIT License</span></div>
+      <div class="footer-meta"><span>v1.1.1</span><span aria-hidden="true">·</span><span><span data-bk-ja>アプリ本体</span><span data-bk-en>App license</span> MIT License</span></div>
       <a class="footer-link" href="https://github.com/ttomohisa/html-parquet-viewer" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82a9.6 9.6 0 0 1 2.5.34c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>GitHub</a>
     </div>
   </footer>
@@ -1901,6 +1902,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             "Choose Parquet files": "Parquetファイルを選択",
             "Select one or more files, or drag and drop them here": "ファイルを選ぶか、ここにドラッグ＆ドロップしてください（複数可）",
             "Open files": "開いているファイル",
+		"On a row number, use Up or Down to move, Home or End to jump, and Enter to open details. Tab leaves the rows.": "行番号で上下キーを押すと行を移動し、Home・Endで先頭・末尾へ移動します。Enterで詳細を開き、Tabで表から出ます。",
             "Preview reads only the current page from the file. The full file is not expanded into memory.": "現在のページに必要なデータだけを読み込みます。ファイル全体をメモリに展開しません。",
             "Schema": "スキーマ", "File metadata": "ファイル情報", "Data preview": "データのプレビュー",
             "Field": "フィールド", "Type": "型", "Repetition": "繰り返し", "Key": "キー", "Value": "値",
@@ -2390,7 +2392,29 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
         };
         helpDialog.addEventListener("close", () => D("helpButton").focus({preventScroll: true}));
         D("inspect-close").onclick = () => D("inspect-dialog").close();
-        D("data-body").onclick = e => {
+        D("data-body").onfocusin = event => {
+        const button = event.target.closest("button[data-row-source]");
+        if (!button) return;
+        const current = D("data-body").querySelector('button[tabindex="0"]');
+        if (current && current !== button) current.tabIndex = -1;
+        button.tabIndex = 0;
+      };
+      D("data-body").onkeydown = event => {
+        if (event.shiftKey || event.altKey || event.isComposing) return;
+        const row = event.target.closest("tr[data-find-row]");
+        if (!row) return;
+        let next;
+        switch (event.key) {
+          case "ArrowUp": next = row.previousElementSibling; break;
+          case "ArrowDown": next = row.nextElementSibling; break;
+          case "Home": next = row.parentElement.firstElementChild; break;
+          case "End": next = row.parentElement.lastElementChild; break;
+          default: return;
+        }
+        event.preventDefault();
+        next?.querySelector("button[data-row-source]")?.focus();
+      };
+      D("data-body").onclick = e => {
             const tr = e.target.closest("tr[data-find-row]");
             if (tr && findable() && (!e.detail || !window.getSelection()?.toString())) showRow(Number(tr.dataset.findRow));
         };
@@ -2401,7 +2425,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
             let focused = document.activeElement, ownedFocus = focused && D("tabs").contains(focused);
             let kind = ownedFocus ? (focused.dataset.close ? "close" : focused.dataset.tab ? "tab" : null) : null;
             let focusId = kind && focused.dataset[kind];
-            D("tabs").innerHTML = [...tabs].map(([id, t]) => `<div class="file-tab ${id === activeTab ? "active" : ""}" role="presentation"><button type="button" class="tab" role="tab" aria-selected="${id === activeTab}" data-tab="${id}" title="${se(t.file.name)}"><span class="tab-name">${se(t.file.name)}</span></button><button type="button" class="tab-close" title="${i18n("Close")} ${se(t.file.name)}" data-close="${id}" aria-label="${i18n("Close")} ${se(t.file.name)}">×</button></div>`).join("");
+            D("tabs").innerHTML = [...tabs].map(([id, t]) => `<div class="file-tab ${id === activeTab ? "active" : ""}" role="presentation"><button type="button" class="tab" aria-pressed="${id === activeTab}" data-tab="${id}" title="${se(t.file.name)}"><span class="tab-name">${se(t.file.name)}</span></button><button type="button" class="tab-close" title="${i18n("Close")} ${se(t.file.name)}" data-close="${id}" aria-label="${i18n("Close")} ${se(t.file.name)}">×</button></div>`).join("");
             if (kind) {
                 let target = [...D("tabs").querySelectorAll(`[data-${kind}]`)].find(button => button.dataset[kind] === focusId)
                     || [...D("tabs").querySelectorAll("[data-tab]")].find(button => button.dataset.tab === activeTab)
@@ -2500,7 +2524,7 @@ vmbCnCfH5TJKTBFva0O4Wl+l/Ix13xO6KCJPD5H51fete+aO/R8EyzZRoN8BAA==`, wt; function 
                 let action = i18n(!sorted ? "sort ascending" : N.sortDirection === 1 ? "sort descending" : "reset sort");
                 return `<th data-column="${se(c)}" aria-sort="${order}" title="${se(i18n("Click: ascending · click again: descending · third click: reset"))}"><button type="button" class="column-sort" data-sort="${se(c)}" aria-label="${se(c)}: ${action}">${se(c)}${sorted ? `<span class="sort-indicator" aria-hidden="true">${N.sortDirection === 1 ? "↑" : "↓"}</span>` : ""}<span class="type-badge">${se(types.get(c) || "value")}</span></button></th>`;
             }).join("") + "</tr>";
-            D("data-body").innerHTML = rows.map((row, i) => `<tr${matches.has(i) ? ` class="find-match${i === current ? " find-current" : ""}"` : ""} data-find-row="${i}"${i === current ? ' data-find-current="true" aria-current="true"' : ""}><td class="rownum"><button type="button" data-row-source="${originalOffsets.get(row)}" aria-label="${i18n("Row details")} ${originalOffsets.get(row)}">${originalOffsets.get(row).toLocaleString()}</button></td>${cols.map(c => `<td title="${se(row[c])}">${cell(row[c])}</td>`).join("")}</tr>`).join("") || `<tr><td>${i18n("No rows in this range.")}</td></tr>`;
+            D("data-body").innerHTML = rows.map((row, i) => `<tr${matches.has(i) ? ` class="find-match${i === current ? " find-current" : ""}"` : ""} data-find-row="${i}"${i === current ? ' data-find-current="true" aria-current="true"' : ""}><td class="rownum"><button type="button" tabindex="${i === 0 ? 0 : -1}" data-row-source="${originalOffsets.get(row)}" aria-label="${i18n("Row details")} ${originalOffsets.get(row)}">${originalOffsets.get(row).toLocaleString()}</button></td>${cols.map(c => `<td title="${se(row[c])}">${cell(row[c])}</td>`).join("")}</tr>`).join("") || `<tr><td>${i18n("No rows in this range.")}</td></tr>`;
             D("sort-note").hidden = !N.sortColumn;
             renderFindControls();
             D("data-head").querySelectorAll("th[data-column]").forEach(th => th.onclick = () => {
