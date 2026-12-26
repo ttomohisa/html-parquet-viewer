@@ -168,7 +168,7 @@ test('stale sort callbacks cannot change a newer tab, page, or focus owner', asy
 test('file tab and named close button are siblings, never nested interactive controls', async () => {
   const h = setup(), name = '長い "filename" <img>.parquet'; h.seed('a', [], name); await h.ctx.activate('a');
   const tab = h.tab('a'), close = h.close('a'); nativeButton(tab, 'file tab'); nativeButton(close, 'close');
-  assert.equal(tab.getAttribute('role'), 'tab'); assert.equal(tab.getAttribute('aria-selected'), 'true');
+  assert.equal(h.D('tabs').getAttribute('role'), 'group'); assert.equal(tab.getAttribute('aria-pressed'), 'true');
   assert.equal(close.getAttribute('aria-label'), 'Close ' + name);
   assert.equal(tab.contains(close), false); assert.equal(tab.parentElement, close.parentElement);
   assert.equal(h.D('tabs').querySelector('img'), null, 'filename remains escaped');
