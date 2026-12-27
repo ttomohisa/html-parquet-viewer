@@ -167,3 +167,7 @@ Show the same UTC build time in About this app and Copy version info. Check the 
 ## v1.1.1
 
 On a row number, use Up or Down to move, Home or End to jump, and Enter to open details. Tab leaves the rows. File controls expose the active file independently of its close button.
+
+## v1.1.3
+
+Press Tab to focus the schema table and scroll with the keyboard.
