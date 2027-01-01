@@ -198,6 +198,84 @@ test('real Parquet file: upload, schema, pagination, sorting, find, CSV and loca
   finally { await h.close(); }
 });
 
+test('sample DATE and TIME agree across preview, details, find, row groups and CSV', { timeout: 60000 }, async () => {
+  const h = await openPage({ url: pathToFileURL(htmlFile).href });
+  try {
+    const { page } = h;
+    await loadSample(page);
+    await page.locator('#find-query').press('Tab');
+    const preview = page.getByRole('region', { name: 'Data preview' });
+    assert.ok(await preview.evaluate(el => el === document.activeElement && el.scrollWidth > el.clientWidth));
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.querySelector('#preview-content .scroll').scrollLeft > 0);
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('[data-sort]').first().evaluate(el => el === document.activeElement));
+
+    const fields = [
+      ['event_date', '2026-07-01', '2026-07-25'],
+      ['event_time_ms', '00:00:00.123', '23:23:23.123'],
+      ['event_time_us', '00:00:00.123456', '23:23:23.123456']
+    ];
+    const columns = await page.locator('#data-head th').evaluateAll(headers => headers.map(th => th.dataset.column));
+    const cells = await page.locator('#data-body tr').first().locator('td').allTextContents();
+    await page.locator('[data-row-source="0"]').click();
+    for (const [name, value] of fields) {
+      assert.equal(cells[columns.indexOf(name)], value, name);
+      const detail = page.locator('.field-detail').filter({ has: page.getByText(name, { exact: true }) });
+      assert.equal(await detail.locator('pre').innerText(), value);
+    }
+    await page.locator('#inspect-close').click();
+    await page.locator('#find-query').fill('01:01:01.123456');
+    assert.equal(await page.locator('.find-current [data-row-source]').getAttribute('data-row-source'), '1');
+    const csv = await downloadCsv(page);
+    assert.ok(csv.value.includes('"2026-07-01","00:00:00.123","00:00:00.123456","2026-07-01T00:00:00.000000Z"'));
+    await page.locator('#groups-button').click();
+    for (const [label, min, max] of fields) {
+      await page.locator('#group-column').selectOption({ label });
+      const row = await page.locator('#inspect-content tbody tr').first().locator('td').allTextContents();
+      assert.deepEqual(row.slice(2, 4), [min, max], label);
+    }
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } catch (err) { await captureOnFailure(h.page, err, 'date-time'); }
+  finally { await h.close(); }
+});
+
+test('keyboard scrolling in file metadata and formula-safe CSV download and copy', { timeout: 60000 }, async () => {
+  const h = await openPage({ locale: 'ja-JP' });
+  try {
+    const { page, context } = h;
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(localUrl).origin });
+    await page.locator('#file').setInputFiles(path.join(__dirname, 'generated-fixtures', 'export.parquet'));
+    await ready(page);
+    await page.locator('#groups-button').press('Tab');
+    const metadata = page.getByRole('region', { name: 'ファイル情報' });
+    assert.ok(await metadata.evaluate(el => el === document.activeElement && el.scrollHeight > el.clientHeight));
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction(() => document.querySelector('#metadata-content .scroll').scrollTop > 0);
+
+    const first = page.locator('#data-body tr').first().locator('td:not(.rownum)');
+    assert.deepEqual(await first.allTextContents(), ['=1+1', '-128', '23:59:59.999999999']);
+    const expected = [
+      `"'=header","number","time_ns"`,
+      `"'=1+1","-128","23:59:59.999999999"`,
+      `"'+1+1","-1","00:00:00.000000001"`,
+      `"'@SUM(A1)","0","00:00:00.000000000"`,
+      `"'-1+1","1",""`
+    ].join('\r\n');
+    assert.equal((await downloadCsv(page)).value, '\uFEFF' + expected);
+    await page.locator('#copy-csv').click();
+    await page.waitForFunction(async text => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n') === text,
+      expected.replaceAll('\r\n', '\n'));
+    await page.locator('[data-sort="time_ns"]').click();
+    const order = await page.locator('[data-row-source]').evaluateAll(nodes => nodes.map(n => n.dataset.rowSource));
+    assert.deepEqual(order, ['2', '1', '0', '3']);
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(h.unexpectedRequests, []);
+  } catch (err) { await captureOnFailure(h.page, err, 'metadata-export'); }
+  finally { await h.close(); }
+});
+
 test('invalid inputs, tab recovery, file:// startup, blocked network', { timeout: 100000 }, async () => {
   const h = await openPage();
   try {

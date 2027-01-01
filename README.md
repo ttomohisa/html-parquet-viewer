@@ -36,6 +36,7 @@ Parquet files often need a quick inspection on locked-down workstations, air-gap
 - Select visible columns per file. Page find and CSV follow the selected columns. Click a row or focus its source row number and press Enter to read all fields and copy values.
 - Switch among data, schema and file information on phones.
 - Preserve decimal scale and timestamp fractions when displaying, sorting and exporting values. Local timestamps have no UTC suffix.
+- Show DATE as a calendar date and TIME as a time of day with 3, 6 or 9 fractional digits. These values use the same format in the preview, row details, row-group bounds, Find and CSV.
 - Browse preview rows without loading the entire file
 - Choose 50, 100, 250, 500, or 1,000 rows per page
 - Jump directly to a page and see `Page N of M`
@@ -69,6 +70,7 @@ The viewer is intentionally a **preview and inspection** tool, not a full query 
 - Each tab retains its own completed preview and sort order. Switching back does not re-read a completed page.
 - CSV actions are disabled while a page is loading or after a read failure. Retry by entering the page number again or choosing a smaller page size.
 - The `Download CSV` and `Copy CSV` actions use the visible page, including its current sort order.
+- Both CSV actions prefix formula-like text and column names with an apostrophe (`'`) so spreadsheets treat them as text. This includes leading `=`, `+`, `-` and `@` after whitespace and their full-width equivalents. Ordinary negative numbers such as `-128` are preserved. To copy the original text, use **Copy value** in row details.
 - Opening a new tab does not upload or persist a file; closing/reloading the browser removes the in-memory session.
 
 ## UI notes
@@ -82,6 +84,7 @@ Use **JA** or **EN** in the header to switch languages. Select **?** for tips on
 | Click it a third time | Reset to the original read order |
 | Tab to **Choose Parquet files** or a file's named close button, then press Enter / Space | Open the file picker or close that file |
 | Click **Schema**, **File metadata**, or **Data preview** | Collapse or expand that section |
+| Tab to the schema, file metadata or data preview table | Use the arrow keys or Page Up / Page Down to scroll |
 | Click **Download CSV** | Download the current preview page as a UTF-8 CSV file |
 | Click **Copy CSV** | Copy the current preview page to the clipboard (with a local-file fallback) |
 | Enter a page number | Jump to that page |

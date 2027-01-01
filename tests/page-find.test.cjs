@@ -129,6 +129,27 @@ test('finding uses displayed null, date, BigInt, object and binary summary value
   find(h, 'ff'); assert.equal(matches(h), 0, 'undisplayed 25th byte is excluded');
   find(h, 'value'); assert.equal(matches(h), 0, 'column headings are excluded');
 });
+test('CSV protects formula-like headers and strings without changing Find, numbers or quoted text', async () => {
+  const h = setup();
+  const formulas = ['=1+1', '+1+1', '@SUM(A1)', '-1+1', ' \t=1+1', '\r\n+2', '＝1+1', '＋1', '＠A1', '－1+1'];
+  const values = [...formulas, 'a,"b"\nc', '-128', '-1.2e-3', -128, -128n, -1.25, h.ctx.decimalValue(-1n, 2)];
+  h.seed('a', 'export', values.length);
+  await loaded(h, 'a', values.map(value => ({ '=header': value })));
+  const expected = [
+    ...['=header', ...formulas].map(value => `"'${value}"`),
+    '"a,""b""\nc"', '"-128"', '"-1.2e-3"', '"-128"', '"-128"', '"-1.25"', '"-0.01"'
+  ].join('\r\n');
+  assert.equal(h.ctx.csv(), expected);
+  find(h, '@SUM(A1)');
+  assert.equal(matches(h), 1);
+  assert.match(h.D('data-body').innerHTML, />@SUM\(A1\)<\/td>/);
+  find(h, "'@SUM(A1)");
+  assert.equal(matches(h), 0);
+  h.ctx.downloadCsv();
+  await h.D('copy-csv').onclick();
+  assert.equal(await h.blobs[0].text(), expected);
+  assert.equal(h.copied[0], expected);
+});
 test('query and current match remain per-tab, and closing never transfers them', async () => {
   const h = setup(); h.seed('a', 'a'); h.seed('b', 'b');
   await loaded(h, 'a', [{ v: 'a' }, { v: 'a' }]); find(h, 'a'); h.D('find-next').onclick();
