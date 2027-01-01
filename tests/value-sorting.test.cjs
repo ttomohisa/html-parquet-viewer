@@ -132,3 +132,25 @@ test('BigInt equality and existing mixed-type comparison policy stay intact', ()
     assert.equal(h.ctx.compareValues(a, b), String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
   }
 });
+
+test('DATE and TIME keep their physical order and precision for logical and legacy annotations', () => {
+  const { exactConversion, go, compareValues } = setup().ctx;
+  for (const element of [{ logical_type: { type: 'DATE' } }, { converted_type: 'DATE' }]) {
+    const date = exactConversion(element);
+    assert.equal(go(date(-1)), '1969-12-31');
+    assert.equal(go(date(0)), '1970-01-01');
+    assert.ok(compareValues(date(-1), date(0)) < 0);
+  }
+  for (const [unit, last, fraction] of [
+    ['MILLIS', 86399999, '999'], ['MICROS', 86399999999n, '999999'], ['NANOS', 86399999999999n, '999999999']
+  ]) {
+    for (const element of [{ logical_type: { type: 'TIME', unit } }, { converted_type: 'TIME_' + unit }]) {
+      const time = exactConversion(element);
+      assert.equal(go(time(0)), '00:00:00.' + '0'.repeat(fraction.length));
+      assert.equal(go(time(last)), '23:59:59.' + fraction);
+      assert.ok(compareValues(time(last), time(BigInt(last) - 1n)) > 0);
+      assert.equal(go(time(-1)), '-1 ' + unit);
+      assert.equal(go(time(BigInt(last) + 1n)), (BigInt(last) + 1n) + ' ' + unit);
+    }
+  }
+});

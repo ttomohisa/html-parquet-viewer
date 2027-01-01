@@ -11,7 +11,11 @@ const html = fs.readFileSync(path.join(root, 'parquet-viewer.html'), 'utf8');
 const begin = html.indexOf('<script type="module">') + '<script type="module">'.length;
 const end = html.indexOf('var D = e => document.getElementById(e)', begin);
 assert(begin > 0 && end > begin, 'embedded decoder boundaries');
-const decoder = html.slice(begin, end);
+// Include the viewer's column and statistics conversions, without starting the UI.
+const hooks = html.indexOf('function decompressLz4Raw(', end);
+const hooksEnd = html.indexOf('function emptySession(', hooks);
+assert(hooks > end && hooksEnd > hooks, 'application decoder hooks');
+const decoder = html.slice(begin, end) + '\n' + html.slice(hooks, hooksEnd);
 const sampleBytes = fs.readFileSync(path.join(root, 'assets/sample_snappy.parquet'));
 
 test('bundled standalone decoder opens and pages the real Snappy Parquet sample', { timeout: 15000 }, async () => {
@@ -41,4 +45,16 @@ test('bundled standalone decoder opens and pages the real Snappy Parquet sample'
   assert.equal(next.length, 1);
   assert.ok(Object.keys(first[0]).length > 0, 'sample row has columns');
   assert.deepEqual(Object.keys(first[0]), Object.keys(next[0]), 'schema is stable across page reads');
+  for (const [name, row0, row1, upper] of [
+    ['event_date', '2026-07-01', '2026-07-02', '2026-07-25'],
+    ['event_time_ms', '00:00:00.123', '01:01:01.123', '23:23:23.123'],
+    ['event_time_us', '00:00:00.123456', '01:01:01.123456', '23:23:23.123456']
+  ]) {
+    assert.equal(String(first[0][name]), row0, name);
+    assert.equal(String(next[0][name]), row1, name);
+    const chunk = metadata.row_groups[0].columns.find(c => c.meta_data.path_in_schema[0] === name);
+    const stats = chunk.meta_data.statistics;
+    assert.equal(String(stats.min_value ?? stats.min), row0, name + ' lower bound');
+    assert.equal(String(stats.max_value ?? stats.max), upper, name + ' upper bound');
+  }
 });

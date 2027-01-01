@@ -69,3 +69,11 @@ review = pa.table({
 })
 pq.write_table(review, out / "review-base.parquet")
 pq.write_table(review.select(["2", "10", "samples", "half", "blob"]), out / "review-reordered.parquet")
+
+# Enough file metadata to overflow the table, plus untrusted CSV headers and cells.
+export = pa.table({
+    "=header": ["=1+1", "+1+1", "@SUM(A1)", "-1+1"],
+    "number": [-128, -1, 0, 1],
+    "time_ns": pa.array([86399999999999, 1, 0, None], type=pa.time64("ns")),
+}, metadata={f"key-{i}": f"value-{i}" for i in range(64)})
+pq.write_table(export, out / "export.parquet")
